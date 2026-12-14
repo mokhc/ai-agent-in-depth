@@ -1,0 +1,968 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Interaction: Expanding the Observation and Action Spaces &middot; AI Agents in Depth</title>
+<meta name="description" content="AI Agents in Depth: Design Principles and Engineering Practice" />
+<meta name="color-scheme" content="light dark" />
+<meta name="theme-color" content="#c2564a" />
+<link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
+<script>try{var t=localStorage.getItem('aiad-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}</script>
+<link rel="stylesheet" href="assets/book.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
+</head>
+<body>
+<a class="skip-link" href="#main">Skip to content</a>
+<header class="topbar">
+  <button class="icon-button nav-toggle" type="button" aria-label="Toggle navigation" aria-expanded="false">
+    <span></span><span></span><span></span>
+  </button>
+  <a class="brand" href="index.html">
+    <img class="brand-logo" src="assets/logo.svg" alt="" width="28" height="28" />
+    <span class="brand-text">AI Agents in Depth</span>
+  </a>
+  <div class="topbar-actions">
+    <a class="topbar-link" href="https://github.com/bojieli/ai-agent-book" rel="noopener">Source</a>
+    <button class="icon-button theme-toggle" type="button" aria-label="Toggle dark mode">
+      <span class="theme-icon-light">&#9788;</span><span class="theme-icon-dark">&#9789;</span>
+    </button>
+  </div>
+</header>
+<div class="layout">
+  <aside class="sidebar" aria-label="Book navigation">
+    <p class="sidebar-heading">Contents</p>
+    <nav class="sidebar-nav">
+<a class="sidebar-link" href="introduction.html"><span class="sidebar-title">Introduction</span></a>
+<a class="sidebar-link" href="chapter1.html"><span class="sidebar-num">Chapter 1</span><span class="sidebar-title">Getting Started with AI Agents</span></a>
+<a class="sidebar-link" href="chapter2.html"><span class="sidebar-num">Chapter 2</span><span class="sidebar-title">Context Engineering</span></a>
+<a class="sidebar-link" href="chapter3.html"><span class="sidebar-num">Chapter 3</span><span class="sidebar-title">User Memory and Knowledge Base</span></a>
+<a class="sidebar-link" href="chapter4.html"><span class="sidebar-num">Chapter 4</span><span class="sidebar-title">Tools</span></a>
+<a class="sidebar-link" href="chapter5.html"><span class="sidebar-num">Chapter 5</span><span class="sidebar-title">Coding Agents and General-Purpose Agents</span></a>
+<a class="sidebar-link is-active" href="chapter6.html"><span class="sidebar-num">Chapter 6</span><span class="sidebar-title">Interaction: Expanding the Observation and Action Spaces</span></a>
+<a class="sidebar-link" href="chapter7.html"><span class="sidebar-num">Chapter 7</span><span class="sidebar-title">Evaluating Agents</span></a>
+<a class="sidebar-link" href="chapter8.html"><span class="sidebar-num">Chapter 8</span><span class="sidebar-title">Model Post-Training</span></a>
+<a class="sidebar-link" href="chapter9.html"><span class="sidebar-num">Chapter 9</span><span class="sidebar-title">Continual Evolution of Agents</span></a>
+<a class="sidebar-link" href="chapter10.html"><span class="sidebar-num">Chapter 10</span><span class="sidebar-title">Multi-Agent Collaboration</span></a>
+<a class="sidebar-link" href="afterword.html"><span class="sidebar-title">Afterword: Back to Agent = LLM + Context + Tools</span></a>
+<a class="sidebar-link" href="reference-answers.html"><span class="sidebar-title">Reference Answers to Thought Questions</span></a>
+    </nav>
+  </aside>
+  <main id="main" class="content">
+    <article class="book">
+<h1 id="interaction-expanding-the-observation-and-action-spaces">Interaction: Expanding the Observation and Action Spaces<a class="heading-anchor" href="#interaction-expanding-the-observation-and-action-spaces" aria-label="Link to this section">#</a></h1>
+<p><strong>When the underlying model is fixed, reorganizing or expanding the observation and action interfaces is often one of the most effective engineering levers for improving an Agent's task performance.</strong> In the previous chapters, the Agent usually waited for the user to finish speaking, then looked things up, called tools, and replied. While it waited for tool results, however, the user and the outside environment kept changing.</p>
+<p>Suppose a user asks an assistant to change a flight. While the assistant is checking flights with the airline's agent, the user sends another message: &quot;I have one more bag to check.&quot; The airline agent is still talking, and the fare on the screen may change too. The assistant needs to ask promptly whether the fare includes checked baggage, and it must also watch whether the quote it just heard is still valid. Two design questions arise here: through which channels can the assistant learn about a change, and when can it react? This chapter first discusses emails and tool results that arrive asynchronously, then turns to continuous speech, changing screens, and the feedback a robot gets from its own actions.</p>
+<h2 id="expanding-modality-and-timing">Expanding Modality and Timing<a class="heading-anchor" href="#expanding-modality-and-timing" aria-label="Link to this section">#</a></h2>
+<p><strong>Modality</strong> describes the form that information and action take. An Agent can read text, listen to sound, look at a screen, and receive torque signals; it can also output text, synthesize speech, click on an interface, or drive joints.</p>
+<p><strong>Timing</strong> concerns when information arrives, when an action starts, and when the system responds. Information can be fetched by the Agent or pushed by an external service; a tool can return its result immediately, or start a task first and report completion later. When a new event arrives, the system must also decide whether to interrupt the current work and how to resume an interrupted task.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Dimension</th>
+<th>Information and observation interfaces</th>
+<th>Action and execution interfaces</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Content organization (Chapters 2–5)</td>
+<td>Context, memory, and knowledge bases organize the information for decisions</td>
+<td>Tools and code express executable operations</td>
+</tr>
+<tr>
+<td>Modality (this chapter)</td>
+<td>Voice, screen, physical sensors</td>
+<td>Speaking, clicking, joint motion</td>
+</tr>
+<tr>
+<td>Timing (this chapter)</td>
+<td>Active queries, pushed events, continuous input</td>
+<td>Cross-turn execution, cancellation, preemption, and resumption</td>
+</tr>
+</tbody>
+</table></div>
+<p>Context carries the information needed for a particular decision, whereas the observation space describes the full range of information the system can receive. Likewise, tools provide concrete interfaces, whereas the action space describes the full range of actions the system is allowed to take. When interfaces are expanded, these ranges are still constrained by device capabilities, parameters, permissions, and the runtime environment.</p>
+<p>Many tool-calling interfaces organize messages in rounds: the model proposes a call, the system supplies the tool result, and the next round of reasoning begins. An event-driven system has to manage external changes on top of this protocol. When the interface supports native asynchrony, it can accept new requirements while a tool is pending and continue once the result returns; with a synchronous interface, the Harness organizes the interaction using queues, task handles, and scheduling. Later sections discuss the two implementation routes in turn.</p>
+<p>Feedback rhythms differ greatly across scenarios. The table below lists common timescales.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Typical scale</th>
+<th>Scenario</th>
+<th>Change on the observation side</th>
+<th>Handling on the action side</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Seconds to days</td>
+<td>Async and event-driven</td>
+<td>External events wake the Agent</td>
+<td>Start a task first; later events report progress and completion</td>
+</tr>
+<tr>
+<td>Tens of milliseconds to seconds</td>
+<td>Voice</td>
+<td>Audio arrives continuously</td>
+<td>Stream output; handle barge-in and stop playback</td>
+</tr>
+<tr>
+<td>Sub-second to seconds</td>
+<td>Computer Use</td>
+<td>The screen keeps changing</td>
+<td>Re-acquire the interface state after each operation</td>
+</tr>
+<tr>
+<td>Millisecond control cycles</td>
+<td>Low-level robot control</td>
+<td>Sensors stream back continuously</td>
+<td>Execute short action segments; respond to control and stop signals</td>
+</tr>
+</tbody>
+</table></div>
+<h2 id="async-and-event-driven-when-the-world-comes-looking-for-you">Async and Event-Driven: When the World Comes Looking for You<a class="heading-anchor" href="#async-and-event-driven-when-the-world-comes-looking-for-you" aria-label="Link to this section">#</a></h2>
+<p>Chapter 4 introduced perception, execution, and collaboration tools; this section continues with event-trigger tools and user-communication tools. Event-trigger tools bring environmental changes to the Agent, while communication tools let the Agent reach the user as a task progresses. The Harness associates these inputs and outputs with the running tasks, forming an event loop that keeps working.</p>
+<h3 id="why-asynchrony-is-needed">Why Asynchrony Is Needed<a class="heading-anchor" href="#why-asynchrony-is-needed" aria-label="Link to this section">#</a></h3>
+<p>A synchronous call must wait for its result before the caller can continue. An asynchronous call instead returns a task handle first (an identifier used to query and manage the task), or promises to send a notification on completion, so the caller can handle other work while waiting. The system can then organize several in-flight tasks and decide, based on resources and dependencies, which operations can run in parallel.</p>
+<p>Think of the Agent as a secretary who handles mail, phone calls, and visitors: while waiting for a reply, the secretary keeps preparing materials; when an urgent call comes in, the secretary sets aside the current work, then resumes it after the call. In engineering terms, three things must be handled:</p>
+<ul>
+<li><strong>Separating long tasks from interaction.</strong> File analysis, phone calls, or builds proceed in the background, while the user can still ask about progress and add requirements.</li>
+<li><strong>Event priority.</strong> Emergency stops enter the control flow promptly, routine updates go into a queue, and independent queries can be handed to a parallel session.</li>
+<li><strong>Interruption and resumption.</strong> Save the task state, record the operations that have already happened, and on resumption recheck which conditions still hold.</li>
+</ul>
+<p>The research preview of Claude Duet offers an example. A user has a meeting at 2 p.m. and wants a briefing on the other company beforehand. They can leave a voice message and close the app. The preparation continues in the cloud, and the user can open the task page at any time to check progress; when the assistant needs more information or the briefing is ready, it returns to the main conversation to notify them. What this illustrates is asynchronous execution: the task keeps moving after the user leaves. The full-duplex calls discussed later add another requirement: while one party is speaking, it must still be able to hear the other party cut in.<sup class="footnote-ref"><a href="#fn1" id="fnref1">[1]</a></sup></p>
+<p>Model APIs also have conventions about message order. Some interfaces require every tool call to be paired with its result before they accept the next request; others allow a tool to stay pending and accept later updates. The application's asynchronous functions arrange waiting and execution, while the model protocol determines when messages may be submitted.</p>
+<p>In Figure 6-1, both new messages and tool results can enter the queue, but how they reach the queue depends on the source. If a service supports push, it can send a notification as soon as its state changes; if it only offers a query interface, an adapter has to check it periodically and generate an event when it detects a change. Timers can also produce events when they expire. The event loop then hands these inputs to the Agent.</p>
+<figure class="book-figure"><img src="images/revised/fig6-1.svg" alt="Figure 6-1: Event-Driven Asynchronous Agent Architecture"  loading="lazy" /><figcaption>Figure 6-1: Event-Driven Asynchronous Agent Architecture</figcaption></figure>
+<h3 id="implementing-event-driven-mechanisms-in-openclaw">Implementing Event-Driven Mechanisms in OpenClaw<a class="heading-anchor" href="#implementing-event-driven-mechanisms-in-openclaw" aria-label="Link to this section">#</a></h3>
+<p>OpenClaw connects messaging channels through its Gateway and routes events to the Agent runtime. Its automation mechanisms include entry points such as internal Hooks, scheduled jobs, Heartbeat, and external Webhooks<sup class="footnote-ref"><a href="#fn2" id="fnref2">[2]</a></sup>. They can be understood by what triggers them:</p>
+<ul>
+<li><strong>Hooks</strong> respond to events inside the framework, such as session creation, reset, or changes in the run lifecycle.</li>
+<li><strong>Cron (scheduled jobs)</strong> runs work at specified times or intervals. For example, <code>0 9 * * 5</code> fires at 9 a.m. every Friday in the configured time zone.</li>
+<li><strong>Heartbeat</strong> wakes the Agent periodically to check for items that need attention.</li>
+<li><strong>Webhooks (external callbacks)</strong> receive events submitted by external services and trigger processing after authentication and routing.</li>
+</ul>
+<p>A weekly report suits a fixed schedule, ongoing to-dos can be checked periodically, and new emails and service callbacks can use push to shorten the delay before they are noticed.</p>
+<p><strong>Call events in PineClaw.</strong> Pine AI makes phone calls on the user's behalf to negotiate bills, cancel subscriptions, and handle insurance claims. PineClaw brings these phone tasks into OpenClaw. A call usually lasts a while, and the user may need to step in during it:</p>
+<ul>
+<li><strong>Identity verification.</strong> The representative asks the account holder to verify their identity, for example by entering a security code or a one-time password.</li>
+<li><strong>Three-way calls.</strong> The representative asks to speak directly with the account holder, so the user must be notified promptly to join.</li>
+<li><strong>Decision confirmation.</strong> When the representative proposes an alternative, the foreground judges whether it is acceptable based on this particular request and the user's past preferences. When the user needs to decide, it sends them the specific options while continuing to check other terms with the representative.</li>
+</ul>
+<p>Suppose, for example, the representative needs the account holder to join a three-way call. The sooner the notification arrives, the less time both parties spend waiting on the line. The PineClaw case uses a Channel mechanism to connect call events between the Gateway and the Pine API: call connected, user input needed, and call ended each enter the event stream, and the Agent updates the task and notifies the user accordingly.</p>
+<p><strong>In my view, timely proactive service is best achieved by having the event source notify the Agent when its state changes.</strong> Once a notification arrives through a channel, the Harness finds the corresponding task and checks whether the event is a duplicate or has expired; then the model decides the next step. If the user needs to verify their identity, the interface should open a trusted authentication entry point, and the verification result is sent back to the original task as a new event.</p>
+<h3 id="event-triggered-tools">Event-Triggered Tools<a class="heading-anchor" href="#event-triggered-tools" aria-label="Link to this section">#</a></h3>
+<p>If you ask an assistant to &quot;remind me when the client replies,&quot; how does it wake up at exactly the right moment tomorrow? First check whether the mailbox can push an event when mail arrives; for systems that can only be queried, the assistant has to remember when to check next. The three illustrative interfaces below hand these waiting conditions to the runtime for safekeeping, so the model can end its current round of work.</p>
+<p><strong>Timers</strong> (<code>set_timer</code>) wake a task at an agreed time. A one-shot timer suits &quot;call the bank next Monday at 10 a.m. to check on the mortgage&quot;; a recurring timer suits checking service health every hour. Waiting for a reply after sending an email, or redialing after hitting non-business hours, can also be scheduled with a timer. The interface needs to store the time zone, trigger condition, and task identifier, and provide a way to cancel or modify the timer. When an external service only supports queries, scheduled jobs can also handle progress polling.</p>
+<p><strong>Background task monitoring</strong> (<code>monitor_shell</code>) turns long-running commands into progress events. It returns a task identifier at startup, sends notifications on new output, keywords, or state changes while running, and reports the exit status and result when finished.</p>
+<p>Having the model query progress repeatedly costs a model call even when nothing has changed; waiting only for the completion notice may miss a failure midway. I therefore recommend leaving monitoring to the runtime and waking the model only when useful progress, an error, or a stall appears. This lets the Agent keep communicating during a build while still stepping in promptly when something goes wrong. Monitoring rules can filter, merge, and rate-limit events so that not every log line triggers a model call.</p>
+<p>For example, after the model subscribes to status updates for a pending ticket, it can end this round of reasoning and wait for a notification carrying the ticket number to wake it. If the other side only provides a query interface, the model can set a scheduled job for its next check. When the time comes, if the ticket is &quot;still in progress,&quot; it schedules another check; if the ticket has been resolved, it cancels further checks. In both approaches the runtime does the waiting, and the model makes a judgment only when a notification arrives or a timer expires.</p>
+<p><strong>External event channels</strong> (<code>connect_channel</code>) subscribe to email, instant messages, or API callbacks. The channel adapter verifies the source, maps the service's own identifiers to threads and correlated objects, and submits events in a unified format; the &quot;Ingress Layer&quot; section below covers this in detail. PineClaw's call-status notifications belong to this category.</p>
+<p>All three tool types need clear trigger conditions, filtering rules, and event payloads. The payload should include the event identifier, time of occurrence, source, related task, and the necessary content, so the Agent can judge whether the event is still valid and what information the next step requires.</p>
+<h3 id="user-communication-tools">User Communication Tools<a class="heading-anchor" href="#user-communication-tools" aria-label="Link to this section">#</a></h3>
+<p>Back to the flight-change task. A question to the airline agent, a confirmation message to the user that they can answer directly, and a note in the task record saying &quot;awaiting reply&quot; go to three different places. The user can step away for a while and come back when they need to add conditions, confirm a decision, or receive the result.</p>
+<p>A conversation interface can display the final reply, tool progress, and execution results; communication tools, by contrast, explicitly specify the recipient, channel, message content, and attachments. The model decides what needs to be said, the Harness checks the target and permissions, and the messaging service handles delivery. The runtime can also route the final reply back to the original conversation automatically. The two approaches can work together.</p>
+<p>OpenClaw's multichannel interaction lets users send messages, wait for progress, and receive reminders as they would with a secretary. This &quot;human-like presence&quot; comes from persistent task state and timely communication. Users can continue a task in the channels they already use, while the Agent must keep identities, sessions, and message associations consistent.</p>
+<p>The form of communication can also change with the task: brief progress updates use text, complex results come with images or files, information the user must fill in uses structured cards, and interactive deliverables use the generative UI introduced in Chapter 5. When a channel supports delivery or read receipts, the system stores that status; retries after failure, duplicate messages, and cross-channel synchronization also go into the delivery record.</p>
+<p><strong>Multichannel notification and user re-engagement.</strong></p>
+<p>Instant messaging, SMS, email, phone calls, and app push notifications each suit different levels of urgency and different kinds of content. The Agent can choose a channel based on urgency, user preferences, the user's current status, and message length. A call event that needs immediate confirmation calls for a prompt alert, while a full report can be delivered by email or as an app link.</p>
+<p>I once had an assistant watch hotel prices for the ATC conference. Every day at the same time, the assistant sent a message saying the price had not yet dropped to the target. Once the price dipped briefly, and the window was caught not by the assistant but by a script I had written. A brief low price can appear between two checks. Even if the assistant catches it in time, a late message may still cause the user to miss the booking. On days with no price drop, the scheduled checks can keep running without the user having to read the same message every day. Chapter 7 uses a five-minute price-drop window to test this kind of alert.</p>
+<p>When a long task finishes, a notification brings the user back to the results page; daily summaries and weekly reports are sent on an agreed schedule. A multichannel strategy should also set rules for deduplication, quiet hours, and escalation—for example, whether to switch to another channel if the first alert goes unanswered. Notification records are linked to task state so that users can continue working from the message they received.</p>
+<h3 id="virtual-identity-and-isolated-execution-environment">Virtual Identity and Isolated Execution Environment<a class="heading-anchor" href="#virtual-identity-and-isolated-execution-environment" aria-label="Link to this section">#</a></h3>
+<p>Chapter 4 used Samantha from <em>Her</em> to show how a general-purpose assistant enters the digital world through tools. Building such an assistant requires being clear about what identity it works under and which resources it may access. <strong>I lean toward giving a general-purpose assistant an independent virtual identity.</strong> A dedicated work mailbox, phone number, storage, and computing environment let the Agent act on the user's behalf under a clearly declared agent identity, like a secretary with their own work accounts. An independent identity separates the assistant's day-to-day work from the user's personal accounts, making it easier to grant, audit, and revoke permissions separately; when a mistake happens, the damage is also easier to contain. Tasks that must access the user's accounts obtain the permissions they need through scoped authorization.</p>
+<p>Whoever owns the phone number determines who can pick up the thread when the other party calls back. Manus's Cue gives the assistant its own number, so it can answer incoming calls and leave a call summary for the user. If a business accepts the callback number the assistant leaves, the representative who calls back reaches the same assistant that handled the case before.<sup class="footnote-ref"><a href="#fn3" id="fnref3">[3]</a></sup></p>
+<p>Take a fee waiver as an example. The assistant can contact the business as the user's authorized representative. If the representative requires the account holder to verify verbally, the assistant can invite the user into a three-way call and take over the conversation again once verification is complete. If the business will call the user back, the assistant first gives the user the case number, what has already been agreed, and the questions still to be confirmed. When reporting to the user, it should also be clear about the evidence it holds: if the representative has verbally agreed to the waiver, it records that promise; only after the updated bill shows up does it report that the fee has actually been waived.</p>
+<p>When I needed a replacement Bank of America credit card while in Beijing, Pine contacted the bank, arranged an expedited replacement, and got the $15 expedite fee waived. By the end of the call, the assistant could already report what the bank had accepted and which fee it had agreed to waive. If, a few days later, the user asks &quot;Where is the new card?&quot;, answering requires checking the shipment tracking again or asking the recipient to confirm.</p>
+<p>Virtual computers and virtual phones provide operating environments that run continuously. Virtual machines can run desktop systems, containers are well suited to isolating processes and dependencies, and Android emulators host mobile apps. They support background operation and reduce the interference of automated operations with the user's current work. The scope of isolation is determined jointly by networking, mounts, credentials, and runtime permissions; these settings also determine which data and external systems the Agent can reach.</p>
+<p>Suppose you want Tencent WorkBuddy Enterprise to generate your weekly report after you shut down your computer for the day, but this week's sales spreadsheet exists only on your office computer. If you choose a local task, the assistant can read the spreadsheet, but the computer must be on and the client online. If you choose a cloud task, the assistant can keep working after you shut down, provided you first upload the data approved for the weekly report to the task, or place it in a document library the cloud task can access. If the spreadsheet must stay on your machine, the work should be scheduled while the computer is online.</p>
+<p>Websites and mobile apps may also require authentication, CAPTCHAs, or manual confirmation. When integrating, prefer the APIs and authorization methods the service provides; when authentication requires a graphical interface, a VNC/RDP remote desktop can let the user log in personally, with automated operations paused during authentication. After the user finishes, the system checks the session state and then resumes the task. Tokens and sessions are stored according to their validity periods and cleaned up per policy when authorization is revoked or the task ends.</p>
+<p>The Agent and virtual environments can exchange data through a <strong>shared file system</strong>. For example, a user uploads a CSV; the virtual computer reads the file, runs the analysis, and writes a chart back to shared storage; the runtime hands the chart's file location to the Agent, then gives the user an accessible download link. Large file contents stay in storage, and the model reads summaries or excerpts as needed.</p>
+<h3 id="the-ingress-layer-many-sources-one-event">The Ingress Layer: Many Sources, One Event<a class="heading-anchor" href="#the-ingress-layer-many-sources-one-event" aria-label="Link to this section">#</a></h3>
+<p>An online store's customer-service Agent handles a refund. The customer requests it in the app's support chat; the amount exceeds the Agent's authority, so it asks a supervisor to approve in the after-sales group on WeCom; the payment service sends a Webhook when the refund succeeds; and the order system then publishes a status change on Kafka. All four messages concern the same order, yet each arrives differently. As the number of sources grows, if each link handles retries, deduplication, and ordering on its own, these differences tear the runtime apart. <strong>The ingress layer unifies the form events take once they enter the system, while preserving the differences in capability among sources before they arrive.</strong> Figure 6-2 shows this layering.</p>
+<figure class="book-figure"><img src="images/revised/fig6-2.svg" alt="Figure 6-2: The Ingress Layer: Adapters, a Unified Envelope, and the Ingress Log"  loading="lazy" /><figcaption>Figure 6-2: The Ingress Layer: Adapters, a Unified Envelope, and the Ingress Log</figcaption></figure>
+<p>There are four common kinds of sources. <strong>Conversational channels</strong> include the product's own chat interface, instant messaging such as WeCom, Feishu, and Slack, and email; the Agent can reply where the message came from. <strong>Callbacks</strong> are HTTP endpoints that external services call when their state changes; they are usually signed and carry only a notification. When delivery fails, some services retry automatically, whereas GitHub requires redelivery by hand or through its API. <strong>Message buses</strong> such as SQS and Kafka carry business events between internal services and have well-defined acknowledgment and retention semantics. <strong>Timers, polling, and internal events</strong> are generated by the system itself and simply need to be written to the same log. The table below compares the first three kinds.<sup class="footnote-ref"><a href="#fn4" id="fnref4">[4]</a></sup><sup class="footnote-ref"><a href="#fn5" id="fnref5">[5]</a></sup></p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th></th>
+<th>App chat</th>
+<th>WeCom / Feishu</th>
+<th>Email</th>
+<th>Webhook</th>
+<th>SQS</th>
+<th>Kafka</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Arrival</td>
+<td>Persistent connection</td>
+<td>Callback or persistent connection</td>
+<td>Push or polling</td>
+<td>Callback</td>
+<td>Consumer pull</td>
+<td>Consumer pull</td>
+</tr>
+<tr>
+<td>Ordering scope</td>
+<td>Within a conversation</td>
+<td>Not guaranteed for most events</td>
+<td>Not guaranteed</td>
+<td>Not guaranteed</td>
+<td>Not guaranteed for standard queues; per message group for FIFO</td>
+<td>Within a partition</td>
+</tr>
+<tr>
+<td>Native deduplication basis</td>
+<td>Client message ID</td>
+<td>Message ID, event ID</td>
+<td>Message-ID</td>
+<td>Delivery ID</td>
+<td>Message ID; FIFO also has <code>MessageDeduplicationId</code></td>
+<td>Topic, partition, and offset</td>
+</tr>
+<tr>
+<td>Replayable?</td>
+<td>Depends on your own records</td>
+<td>Callbacks themselves cannot be replayed; Feishu's message history API can backfill</td>
+<td>The mailbox can be reread</td>
+<td>Depends on the service</td>
+<td>Not after deletion</td>
+<td>Within the retention period</td>
+</tr>
+<tr>
+<td>Acknowledgment</td>
+<td>Client receipt</td>
+<td>Return success within the time limit</td>
+<td>Track your own read position</td>
+<td>Return 2xx within the time limit</td>
+<td>Delete the message</td>
+<td>Commit the offset</td>
+</tr>
+<tr>
+<td>Reply path</td>
+<td>Original conversation</td>
+<td>Original conversation</td>
+<td>Reply email</td>
+<td>None</td>
+<td>None</td>
+<td>None</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>The unified envelope.</strong></p>
+<p>The adapter converts each raw message into a unified <strong>envelope</strong>. The envelope records only facts that are known on arrival; priority and deadlines are added by routing rules, customer tier and order status by business systems, and processing status is stored separately. The customer's refund request can be written like this:</p>
+<pre><code class="language-json">{
+  &quot;id&quot;: &quot;evt_7f3a&quot;,
+  &quot;source&quot;: {&quot;type&quot;: &quot;app_chat&quot;, &quot;sender&quot;: &quot;user:u_5521&quot;, &quot;verified&quot;: true},
+  &quot;dedupe_key&quot;: &quot;app:msg:msg_1029&quot;,
+  &quot;thread&quot;: &quot;app:conv:conv_88&quot;,
+  &quot;kind&quot;: &quot;message&quot;,
+  &quot;correlation&quot;: [&quot;order:12345&quot;],
+  &quot;content&quot;: {&quot;type&quot;: &quot;text&quot;, &quot;text&quot;: &quot;这个订单我想退款&quot;},
+  &quot;raw_ref&quot;: &quot;raw/2026-11-23/app/msg_1029.json&quot;,
+  &quot;reply&quot;: {&quot;via&quot;: &quot;app_chat&quot;, &quot;target&quot;: &quot;app:conv:conv_88&quot;},
+  &quot;occurred_at&quot;: &quot;2026-11-23T14:02:09+08:00&quot;,
+  &quot;expires_at&quot;: null
+}
+</code></pre>
+<p>(The message text reads &quot;I'd like a refund for this order.&quot;)</p>
+<ul>
+<li><code>source</code>: the source type and the verified sender. &quot;Verified&quot; is determined by the adapter from signatures, tokens, or channel accounts—not from a self-introduction in the message body; the runtime decides permissions based on this field.</li>
+<li><code>dedupe_key</code>: the deduplication key; what counts as a duplicate is determined by the source's semantics. Delivery IDs, message IDs, and partition-plus-offset identify a single delivery and block redeliveries at the transport layer. If a business message carries an idempotency key—for example, a refund number plus status—the adapter must extract it to block business-level duplicates. User conversations are the opposite case: a customer saying &quot;refund&quot; twice sends two messages, so deduplication uses only the client message ID.</li>
+<li><code>raw_ref</code>: the raw payload, stored verbatim; when an adapter misbehaves, it is the only thing you can debug from.</li>
+<li><code>reply</code>: which outbound adapter to use and which target to send to. A payment callback has no reply path, so this field is empty.</li>
+<li><code>occurred_at</code> is the time of occurrence given by the source; <code>expires_at</code> is the validity period, filled in only for events such as price quotes and verification codes.</li>
+</ul>
+<p><strong>Threads and correlation.</strong></p>
+<p>A customer first says &quot;refund,&quot; then immediately adds &quot;never mind, I'll exchange it instead.&quot; The order of these two messages must not be reversed; a different customer's messages are unrelated and can be processed in parallel. <strong>The ingress layer promises ordering only within a thread.</strong> The adapter maps the source's own unit of ordering to <code>thread</code>: a conversation in the app, an SQS FIFO message group (<code>MessageGroupId</code>), a Kafka partition key, or the Issue or PR number in a GitHub callback. When a source does not guarantee ordering, the runtime uses <code>occurred_at</code> or a version number provided by the source to recognize stale states that arrive late—for example, &quot;refund in progress&quot; arriving after &quot;refund succeeded.&quot;</p>
+<p>The four messages for this refund belong to four threads. Merging them into one comes at a real cost: an unrelated discussion in the after-sales group would have to queue behind the customer's messages, and because thread identifiers often double as partition keys, changing them afterward requires migrating data. <strong>Correlation is expressed in a separate field rather than by rewriting threads.</strong> <code>correlation</code> lists the business objects an event concerns, and tasks subscribe to the relevant threads by correlated object.</p>
+<p><strong>Separating acknowledgment timing from progress.</strong></p>
+<p><strong>The adapter should acknowledge the source after the event has been written to the ingress log, not after the Agent has finished processing it.</strong> Feishu's event callbacks require a response within 3 seconds and WeCom's within 5, or the event is pushed again; an SQS message that is not deleted within its visibility timeout will be received again. If acknowledgment waits until processing completes, one slightly long model call will trigger a redelivery. By writing to the log first and acknowledging afterward, the delivery guarantees of all sources converge on a single statement: <strong>every event enters the ingress log at least once (at-least-once)</strong>, and the redelivered copy is blocked by the deduplication key.</p>
+<p>The ingress log acts as an inbox. It follows the append-only principle from Chapter 1 and is partitioned by thread. When Kafka serves as the ingress log, deduplication requires a separate store with a uniqueness constraint or filtering by deduplication key on the consumer side: Kafka cannot reject writes based on an application-supplied key, and its idempotent producer covers only the producer's own retries.</p>
+<p>The system must store three kinds of progress separately:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Progress</th>
+<th>What is recorded</th>
+<th>Maintained by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Source progress</td>
+<td>Kafka offset, SQS receipt handle, mailbox read position</td>
+<td>Adapter</td>
+</tr>
+<tr>
+<td>Dispatch progress</td>
+<td>Which tasks each event in the log has been handed to</td>
+<td>Router</td>
+</tr>
+<tr>
+<td>Task state</td>
+<td>Which step processing has reached; whether the reply has been sent</td>
+<td>Runtime</td>
+</tr>
+</tbody>
+</table></div>
+<p>If offsets are treated as task progress, replaying the log will send replies that have already been sent a second time; once they are separated, replay affects only dispatch progress. The outbound direction corresponds to an outbox: before sending, record the intent to send and the idempotency key, and mark it complete when the channel receipt arrives. How to reconcile after a restart is covered below in &quot;Building a Basic Loop from Email Events.&quot;</p>
+<p><strong>Expiry, coalescing, and backpressure.</strong></p>
+<p>When hundreds of events per second pour into the same thread, they should not be handed to the model one by one. The router handles the backlog before dispatch:</p>
+<ul>
+<li><strong>Expiry.</strong> Price quotes, verification codes, and alerts that have already cleared lose their meaning after a while. Events past <code>expires_at</code> are only recorded in the trajectory and no longer wake the model.</li>
+<li><strong>Coalescing.</strong> <code>kind</code> distinguishes two types of events. State events describe the current value of some object, such as the refund status in a payment callback or the order status on Kafka; when several pile up in the same thread, only the latest is handed to the model, and the intermediate values stay in the log. Message events are something a person said or an instruction they gave, such as a customer message or a supervisor's click; they can be handed to the model in batches but must never be dropped.</li>
+<li><strong>Backpressure.</strong> Pull-based sources can be pulled more slowly, leaving the backlog at the source. Push-based sources cannot be told to pause, so the adapter keeps writing to the log and acknowledging as usual; the backlog shifts to the ingress log and is absorbed by the first two rules.</li>
+</ul>
+<p><strong>One refund across four sources.</strong></p>
+<ol>
+<li>The customer requests a refund in the app chat. The adapter deduplicates by client message ID, writes the event to the log, and then sends a receipt to the client; the router creates a refund task keyed on <code>order:12345</code>, and the task subscribes to this conversation thread.</li>
+<li>The amount exceeds the Agent's authority, so it posts an approval card in the WeCom after-sales group and records the card identifier in the task. The supervisor clicks &quot;Approve&quot;; the adapter writes the event to the log, returns success, and fills in the correlated object based on the card identifier.</li>
+<li>After the Agent calls the refund API, the payment service sends the &quot;refund succeeded&quot; callback twice with the same delivery ID, and the second is deduplicated.</li>
+<li>The order system publishes &quot;order refunded&quot; on Kafka, which says the same thing as the callback. If both adapters extract the refund number plus status from the payload as their deduplication key, this event is blocked at ingress; if one deduplicates by delivery ID and the other by partition and offset, both enter the log, and the runtime, seeing that the task has already confirmed the refund, only records the event in the trajectory.</li>
+<li>Neither the callback nor the Kafka event has a reply path. The runtime uses the <code>reply</code> of the conversation thread from step 1 and notifies the customer through the app's outbound adapter.</li>
+</ol>
+<p>Step 4 marks the boundary of ingress-layer deduplication: which duplicates can be blocked depends on which deduplication keys the adapters declare; anything that slips through must be judged from task state. Once an event has been dispatched to a task, whether it continues an existing session or opens a new one is a question of context management: information that crosses sessions is carried by the memory discussed in Chapter 3, and whether contexts can be shared is discussed in Chapter 10.</p>
+<h3 id="event-handling-mechanism">Event Handling Mechanism<a class="heading-anchor" href="#event-handling-mechanism" aria-label="Link to this section">#</a></h3>
+<p>User messages, tool results, timers, and collaboration requests may all reach one Agent at the same time. The runtime has to store these events, decide the order in which to process them, and then hand the relevant information to the model. The <strong>event loop</strong> keeps this process moving: it takes events off the queue, updates task state, assembles model requests, schedules tools, and then waits for new input or completion notices. Go programs that organize multiple message streams with goroutines, channels, and <code>select</code> follow a similar idea.</p>
+<p>Take the dsh-superagent prototype as an example. Within one GitHub project, the discussion under an Issue and the discussion under a pull request (PR) belong to two separate conversation threads. When the system needs to decide whether to take on new work, it reads in the thread state and has the model evaluate it (an &quot;Eval&quot; in the prototype's terms). Each thread runs at most one Eval at a time, but several tickets can subscribe to it. Suppose two tickets, one fixing a bug and one adding documentation, both subscribe to the same PR. When a reviewer comments on the PR, both tickets receive the comment as context. If someone later adds reproduction steps under the Issue, that message is delivered to the tickets subscribed to the Issue. Who receives a message depends on threads and subscriptions; what each ticket may do after receiving it is still governed by that ticket's existing authorization.<sup class="footnote-ref"><a href="#fn6" id="fnref6">[6]</a></sup></p>
+<p>dsh-superagent also assigns &quot;dealing with people&quot; and &quot;doing the work&quot; to different sessions. The Main Session only takes requests, replies, and writes authorizations; it does not read code and never stops to wait for results. Each ticket has its own Executor Session, which modifies code and runs tests in a separate working directory. Only when an executor session has finished a fix, gotten stuck, or needs to ask a person does it send a message to the main session, attaching a summary and a location to read from—the &quot;summary plus object ID&quot; from Chapter 2. As a result, the main session is always free to take the next request, and asking people questions, sending notifications, and calling a halt all go through it, so commitments are made from a single point. The fast and slow models in the voice section later are what this division of labor looks like in a real-time call.<sup class="footnote-ref"><a href="#fn7" id="fnref7">[7]</a></sup></p>
+<p>A synchronous model interface usually accepts the next batch of messages only after one generation finishes or the tool results have all been supplied. This is where <strong>safe points</strong> can be placed: the runtime first records the completed messages, the calls still running, and the current task progress, and then switches to the new processing step. A native asynchronous interface instead provides a protocol for receiving updates during a run, and the exact moment of continuation is arranged jointly by the interface and the runtime.</p>
+<p>Cancellation likewise requires the executor's cooperation. After the model stops generating, background tools may still be running; the executor must receive the cancellation signal and report the actual state, much as a Go task performs cleanup after checking <code>ctx.Done()</code>. Writes, sends, or payments that have already completed should be undone or compensated through the corresponding business processes.</p>
+<p><strong>Three processing strategies.</strong></p>
+<p>Figure 6-3 compares three choices for when a new event arrives. If it queues, the response time depends on when the next safe point comes; if the current task is cancelled, you must confirm which operations have already completed and where work can resume; if a separate loop is started, you must check whether the two tasks will contend for the same resources.</p>
+<figure class="book-figure"><img src="images/revised/fig6-3.svg" alt="Figure 6-3: Three Strategies for Asynchronous Event Processing"  loading="lazy" /><figcaption>Figure 6-3: Three Strategies for Asynchronous Event Processing</figcaption></figure>
+<p><strong>Cancellation-Based Processing</strong> suits user stop commands and control events that need immediate handling. The runtime first stops dispatching related operations, sends stop signals to in-progress generation requests and cancellable tools, and then saves the completed messages, tool states, and cancellation receipts. The new event then enters the decision context. For example, when the user says &quot;Stop! I said the wrong thing,&quot; the system first restricts further execution, then reconfirms the task against the actual current state. Queue items not yet processed keep their identifiers and states and are reordered according to their correlation scope.</p>
+<p><strong>Queued Processing</strong> suits routine supplementary information and progress updates. The event enters the queue and is handed to the model together with the tool results at the next safe point. For example, if the user adds &quot;only show results from the last month&quot; during a search, the model reads the results and the new condition together when the search returns, then decides whether to filter or search again.</p>
+<p><strong>Parallel Processing</strong> suits requests that are independent of the main task and need a timely reply. For example, if the user asks about the weather during a large data analysis, the system can open a separate session to answer the question.</p>
+<p><strong>Urgency and routing.</strong></p>
+<p>Event types provide initial clues: <code>user.interrupt</code>, trusted supervisor instructions, and system alerts can go into a high-priority lane; <code>user.input</code>, <code>agent.input</code>, <code>tool.result</code>, and <code>timer.trigger</code> are judged further based on content and task state. When a sender calls their message &quot;urgent&quot; in the body, the system still determines permissions based on verified identity and rules.</p>
+<p>For routing decisions that require understanding what a message means, I recommend a lightweight classification model: &quot;Stop right now&quot; maps to cancellation, &quot;What's the weather today?&quot; may suit parallel processing, and &quot;Please write the report in Chinese&quot; usually goes into the current task's supplementary queue. Explicit stop entry points are handled directly by the runtime, and semantic classification is used for the remaining messages that require understanding.</p>
+<p>A general-purpose model can also label messages, but even to output a two-word label like &quot;needs handling,&quot; it still has to read the task description and the message content. Making that judgment for every new message means call costs grow with message volume, and a genuinely urgent message also has to wait for the model's label before it can move on. TypeSafe's Jev is built specifically for this kind of judgment task, where the options are given in advance. Given a message and the current task state, it returns the probability of each option in parallel at lower cost and latency.<sup class="footnote-ref"><a href="#fn8" id="fnref8">[8]</a></sup></p>
+<p>The observation-space sparsification discussed in Chapter 1 determines here which messages trigger a new round of reasoning. Take Feishu messages and GitHub Issue comments as an example: the program can first filter duplicate notifications by event ID, then let Jev judge whether a new message supplements an existing task or makes a new request that the main model must handle. On reading &quot;adding the reproduction steps I mentioned yesterday,&quot; the model need only judge that this is a supplementary note. Which Issue it supplements, the program can read directly from the ID attached to the comment.</p>
+<p>Even when the model reports a high probability, it may be overconfident. For example, 100 messages may all be judged &quot;supplements an existing task&quot; with a probability of about 90%, while only 60 of them actually are. Automatically merging this batch into existing tasks would miss what the other 40 messages were really for.</p>
+<h3 id="building-a-basic-loop-from-email-events">Building a Basic Loop from Email Events<a class="heading-anchor" href="#building-a-basic-loop-from-email-events" aria-label="Link to this section">#</a></h3>
+<p>Suppose the process handling new email suddenly restarts. The email's identifier helps it find the original message, but cannot tell it whether the previous reply was sent. From enqueuing, reading the email, and calling tools to updating the mailbox or notifying the user, it is best to record every write operation and the receipt it returns under the same email. After a restart, if the system finds a request that was sent but has no receipt, it first verifies the actual state of the mailbox, then decides whether to resend.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-1 ★★★: Event-Driven Email Processing Agent</strong></p>
+<p>This experiment uses a test mailbox as the entry point to practice event registration, queuing, and task processing. First, turn new emails into structured events and process them in order of arrival; then connect tools for email history, attachment reading, knowledge lookup, and notifications. Follow a meeting invitation through Figure 6-4: in the event loop, find the two steps of calendar-conflict checking and drafting, then look in the persistence layer for this email's processing record.</p>
+<figure class="book-figure"><img src="images/revised/fig6-4.svg" alt="Figure 6-4: Experiment 6-1 Event-Driven Agent Architecture"  loading="lazy" /><figcaption>Figure 6-4: Experiment 6-1 Event-Driven Agent Architecture</figcaption></figure>
+<p>The same queue can be extended to many sources: incoming email, IM or SMS messages, GitHub PR and Issue updates, timers, external Webhooks, and internal events such as the user going offline, process timeouts, and resource alerts. Each adapter verifies its source and adds correlation information, and processing results are written back by event identifier.</p>
+<p>Acceptance uses three test emails: a meeting invitation triggers a calendar-conflict check and produces an accept or decline draft; a customer complaint triggers key-information extraction, a high-priority flag, and a user notification; a marketing email is archived by rule.</p>
+<p>The accompanying records so far cover verification against the interface documentation and an authentication probe; connecting the test mailbox still awaits valid credentials.</p>
+<p><strong>Extension (optional): multisource ingress and fault injection.</strong> In addition to the test mailbox, connect a local Webhook endpoint and an SQS queue (a local simulation will do). Each adapter verifies its source, builds an envelope, and acknowledges the source only after writing to the ingress log; the runtime reads events from the log and processes them in thread order. Then inject three kinds of faults:</p>
+<ol>
+<li><strong>Duplicate delivery.</strong> The Webhook endpoint receives two requests with the same delivery ID; only one event appears in the log.</li>
+<li><strong>Crash before acknowledgment.</strong> The adapter is killed after writing to the log but before deleting the SQS message; after the message becomes visible again and is received a second time, the log still contains only one event.</li>
+<li><strong>Crash before the receipt.</strong> The runtime is killed after sending a reply but before recording the receipt, and replays from the log on restart. If the channel supports idempotency keys, or the sent message can be looked up (for example, in the mailbox's sent folder), the same reply is not sent twice; for a channel that offers neither, the reply can only be marked as awaiting human confirmation.</li>
+</ol>
+<p>All three faults should leave records in the log: which delivery was deduplicated, which message was received again, and which reply was verified and not resent.</p>
+<p>The accompanying code for this extension runs offline and needs no API key. Both the test mailbox and the SQS queue are simulated with local files, separate from the real mailbox above that is awaiting credentials; the simulated queue preserves visibility timeouts, receipt handles, and ordering within a message group. Crashes are produced by the parent process killing the child process at a specified point. Each reply channel demonstrates one approach: email checks the sent folder, app chat uses an idempotency key, and SMS has neither. To reproduce, go to <code>chapter6/agent-with-event-trigger</code> and run <code>python multisource_demo.py</code>; the terminal prints, item by item, the log records left by the three faults. In the accompanying run record, all three fault checks passed.</p>
+</blockquote>
+<p>The email queue establishes the basis for sequential processing. Next, we add long-running tools and discuss how to accept new requirements, cancel tasks, and resume work while waiting.</p>
+<h3 id="compatibility-when-native-asynchrony-is-unavailable">Compatibility When Native Asynchrony Is Unavailable<a class="heading-anchor" href="#compatibility-when-native-asynchrony-is-unavailable" aria-label="Link to this section">#</a></h3>
+<p>Suppose the Agent is drafting an email and has already called <code>search_contacts</code> to look up a contact. Before the result comes back, the user says, &quot;Wait, first check tomorrow's weather.&quot; If the current model interface requires every tool call to be matched with its result first, the Harness has to translate the background state into a message sequence the interface will accept.</p>
+<p><strong>Expressing background state in a synchronous message format.</strong></p>
+<p><strong>When staying compatible with a synchronous interface, preserve the pairing of normal calls with their real results as far as possible, and add status responses only when switching tasks midway.</strong> Filling in &quot;still running&quot; for every call too early fills the trajectory with incomplete states and makes it harder for the model to track the real results. Five rules can be followed:</p>
+<ol>
+<li><strong>Record complete calls.</strong> Write the assistant messages and tool-call items that the API has completed into the trajectory, keeping their call identifiers. Preserve server-side reasoning state using the continuation method the provider specifies.</li>
+<li><strong>Record real completion.</strong> When a tool finishes, write the actual result, task identifier, and execution status; while it runs, the task manager keeps storing the incomplete state.</li>
+<li><strong>Report the current state when switching.</strong> For interfaces that allow this kind of result payload, return explicit status information for the pending call—for example, &quot;The task is still running in the background; no result yet&quot;—and then append the user event. The task identifier in the status response links it to the later completion notice.</li>
+<li><strong>Tidy up messages after an interruption.</strong> Without mid-turn continuation, cancel the unfinished generation, keep the messages and tool states confirmed as complete, and submit a new request. Handle unfinished output as the interface specifies, so that half-written arguments are never treated as an executable call.</li>
+<li><strong>Receive routine events in batches.</strong> Supplementary information goes into the queue and is submitted together at the end of the current cycle or at a designated safe point, with a record of which events have been processed.</li>
+</ol>
+<p>In the contact-lookup example, the complete call is written to the trajectory first; when the user switches tasks, the Harness adds a status response saying the lookup is still running, then submits the weather request. The contact result arrives later and enters the context as a new event tagged with its source and task identifier, after which the Agent continues drafting the email. Because the original call has already received a status response, the later result uses the event form agreed on by the adapter, preserving the call–result pairing.</p>
+<p>A status response describes only current execution progress. Steps that depend on the contact data must wait until the real result arrives. The task manager can store states such as <code>running</code>, <code>completed</code>, <code>cancelled</code>, and <code>failed</code>, and check that dependencies are satisfied before sending a reply or running later tools.</p>
+<p><strong>Designing asynchronous tools around task handles.</strong></p>
+<p>For newly designed long-running tools, I prefer to define &quot;start&quot; as a complete operation that immediately returns a real task handle. The model can then distinguish &quot;started&quot; from &quot;finished,&quot; and later queries, cancellations, and result events share a common basis for correlation. For example, <code>initiate_phone_call</code> starts a phone task and returns a task identifier with the status &quot;dialing&quot;; <code>phone_call_connected</code> and <code>phone_call_ended</code> report when the call connects and when it ends.</p>
+<p>The tool description should say clearly: &quot;This tool starts a phone-call task and returns a task ID on success. You can continue with other matters; call progress and the final outcome are delivered as separate events.&quot; The tool name signals that this is a start operation, while the return structure and later events show how the task proceeds and ends. The system then provides interfaces for querying, cancelling, and resuming by task ID, so the model knows what it can still do.</p>
+<p><strong>Handling batched events one by one.</strong></p>
+<p>When several events enter the context at once, the model may respond only to the last one and overlook requirements raised earlier. The runtime should keep a separate processing state for each, so that conditions not yet addressed stay visible. The prompt can ask the model to check each item, and a status bar lists the information not yet handled:</p>
+<pre><code class="language-text">[未处理事件 1/4] database_query 结果：……
+[未处理事件 2/4] 用户补充：只看北京地区的数据
+[未处理事件 3/4] 系统提醒：报告截止时间还有 30 分钟
+[未处理事件 4/4] 用户询问：进度如何？
+</code></pre>
+<p>(The four lines read: unprocessed event 1/4, the <code>database_query</code> result; 2/4, a user note to look only at data for the Beijing region; 3/4, a system reminder that the report is due in 30 minutes; 4/4, the user asking how it is going.)</p>
+<p>A batch summary can note &quot;1 tool result, 2 user messages, 1 system reminder.&quot; The runtime further links events to task constraints: the region condition updates the query scope, the deadline affects scheduling, and the progress question needs a reply. After processing, it records each item as done, waiting, or needing clarification, and unresolved items carry over to the next round.</p>
+<p>The same task number ties together the start, the progress reports, and the final execution result. If someone asks to stop midway, check whether a cancellation receipt exists under that number.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-2 ★★★: Asynchronous Agent with Parallel Execution and Interruption Capabilities</strong></p>
+<p>This experiment first validates the asynchronous runtime, then connects a model to check its decisions. The accompanying run record completes four scenarios with real operating-system subprocesses, with event scheduling and reporting driven by a deterministic script.</p>
+<ol>
+<li><strong>Background execution with immediate response.</strong> Start an analysis process that runs for several seconds and return a task identifier immediately; answer a question about the current time while waiting, and receive the analysis result when it finishes.</li>
+<li><strong>Queuing and batching.</strong> During a long task, add &quot;reply in Japanese&quot; and then &quot;turn it into a webpage&quot;; when the task finishes, process the result and both requests as one batch. The script produces Japanese HTML.</li>
+<li><strong>Cancellation and resumption.</strong> Demonstrate that receiving &quot;stop the analysis&quot; interrupts the model turn still being generated and requires every running background task to stop. Here the script issues the interruption, and only one analysis process, T1, is running at the time. At 0.803 seconds the interruption event records T1's progress as 18%; only at 0.806 seconds does the system record its exit code, −15. T2, started immediately afterward, is a new task. The result received at 4.436 seconds belongs to T2; T1 never triggers a completion callback.</li>
+<li><strong>Parallel tasks and progress-based decisions.</strong> Start three analysis processes at once, advancing by 3%, 2%, and 1% per logical time step. In this experiment's parallel progress record, when the fastest, T1, finishes, the query receipts show T2 at 68% and T3 at 34%. Following Figure 6-5, tasks at or below 50% progress are cancelled. The script cancels only T3 and ultimately receives the results of T1 and T2. This shows that the same runtime can both honor a stop that applies to the whole batch and keep parallel work that is still useful.</li>
+</ol>
+<figure class="book-figure"><img src="images/revised/fig6-5.svg" alt="Figure 6-5: Experiment 6-2 Asynchronous Agent Interruption and Recovery"  loading="lazy" /><figcaption>Figure 6-5: Experiment 6-2 Asynchronous Agent Interruption and Recovery</figcaption></figure>
+</blockquote>
+<h3 id="model-native-asynchrony-gpt-6-astra">Model-Native Asynchrony: GPT-6 Astra<a class="heading-anchor" href="#model-native-asynchrony-gpt-6-astra" aria-label="Link to this section">#</a></h3>
+<p>In the approach above, the Harness adapts to a synchronous message format. A native asynchronous interface instead lets the model keep working on independent tasks while a tool has not yet returned, and receive the result later. As of September 2026, GPT-6 Astra offers Async tool calling and Mid-turn steering, which handle tool waits and user updates respectively. Figure 6-6 contrasts the message flows of synchronous-interface adaptation and native asynchrony.<sup class="footnote-ref"><a href="#fn9" id="fnref9">[9]</a></sup><sup class="footnote-ref"><a href="#fn10" id="fnref10">[10]</a></sup></p>
+<figure class="book-figure"><img src="images/revised/fig6-6.svg" alt="Figure 6-6: Synchronous-Interface Compatibility and Model-Native Asynchrony"  loading="lazy" /><figcaption>Figure 6-6: Synchronous-Interface Compatibility and Model-Native Asynchrony</figcaption></figure>
+<p><strong>Keep working independently while waiting for a tool.</strong> For example, after starting a query for meeting venues, the Agent can first prepare the agenda and checklist; when the query returns, it compares prices and capacities. The <code>async: true</code> declaration in the tool definition marks the tool as asynchronous; the application starts execution once it receives the complete call item and saves the call identifier <code>call_id</code>. When the result arrives, the application returns it under the original identifier and continues from the latest response state. The model plans the follow-up work, while the Harness manages call correlation and the task lifecycle.<sup class="footnote-ref"><a href="#fn9" id="fnref9:1">[9:1]</a></sup></p>
+<p><strong>Accept new requirements while the task is underway.</strong> While the model is thinking or composing its answer, the user can add &quot;the budget is now 1000&quot; or &quot;attendance is now 10.&quot; The application sends a steering event over the same connection; once the server acknowledges receipt, it continues from the current response state. After a dropped connection, the application can restore the task from the saved events and response state.<sup class="footnote-ref"><a href="#fn10" id="fnref10:1">[10:1]</a></sup></p>
+<p>The two capabilities can be combined: the venue query keeps running, the user's new requirements feed into later decisions, and the choice is made once the query returns. Meanwhile the executor maintains the real state of background tasks. When a query must be stopped or a booking cancelled, the Harness calls the corresponding interface and checks the receipt; business operations that have already completed go through an undo or compensation process.</p>
+<p>When the model and interface already support native asynchrony, I prefer the native protocol, letting pending tools, user updates, and response continuation flow as the interface specifies. The synchronous compatibility layer mainly serves existing models and legacy interfaces; after a model upgrade, the logic that exists only to complete message pairings can be removed gradually, concentrating engineering effort on task state, cancellation, and resumption.</p>
+<h3 id="handling-asynchronous-tasks-reliably">Handling Asynchronous Tasks Reliably<a class="heading-anchor" href="#handling-asynchronous-tasks-reliably" aria-label="Link to this section">#</a></h3>
+<p>Reliable asynchronous interaction requires checking messages, tasks, and execution state together.</p>
+<ol>
+<li><strong>Result ownership.</strong> A delayed result carries the original call identifier, which the application maps to the corresponding task; decisions that depend on the result continue only after the data arrives.</li>
+<li><strong>Resumption and cancellation.</strong> When the user changes requirements, the system keeps the work that is still valid, updates the remaining steps, and makes explicit which background tasks are still running and which have stopped.</li>
+<li><strong>Multiple requirements.</strong> Budget, attendance, region, and deadline each enter the task state, and the final result is checked against each of these conditions.</li>
+</ol>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-3 ★★★: Model-Native Asynchrony and Mid-Turn Steering</strong></p>
+<p>In this experiment the Agent chooses the cheapest venue for a simulated meeting that satisfies the budget and attendance requirements. The initial budget is 2000 and attendance is 20; the query tool takes 8 seconds to return quotes and capacities for three venues.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Venue</th>
+<th style="text-align:right">Price</th>
+<th style="text-align:right">Capacity</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>A</td>
+<td style="text-align:right">1800</td>
+<td style="text-align:right">30</td>
+</tr>
+<tr>
+<td>B</td>
+<td style="text-align:right">900</td>
+<td style="text-align:right">12</td>
+</tr>
+<tr>
+<td>C</td>
+<td style="text-align:right">600</td>
+<td style="text-align:right">8</td>
+</tr>
+</tbody>
+</table></div>
+<p>Under the initial conditions, A is the right choice. The steering groups receive two updates while the task is in progress: the budget changes to 1000 and attendance to 10, at which point B is the right choice. The tool also returns a freshly generated receipt that the final answer must cite, which makes it possible to check whether the model used the result that actually arrived.</p>
+<p>The experiment has five groups, three runs each: synchronous tools, native asynchronous tools, steering during reasoning, steering while waiting on an asynchronous tool, and a control model without steering support. The first two groups compare whether an independent preparation checklist can be produced while waiting; the two steering groups check whether the budget and attendance updates both take effect; the capability control checks whether the interface explicitly reports that steering is unsupported.</p>
+<p>In the saved run records, the asynchronous-tool group completed the independent checklist while waiting, and both steering groups chose B under the new conditions. Every run with tools executed the query only once and returned the actual result to the original call; the control model's interface explicitly replied that it does not support receiving new requirements midway through a generation. The synchronous and asynchronous groups took about the same total time; the main difference was whether other work could move forward during the wait.</p>
+<p>If the model remembered only that attendance changed to 10 and still used the old budget of 2000, which venue would it pick? Both A and B can seat everyone, and B is still the cheapest. So picking the right venue does not by itself show that the budget was updated.</p>
+<p>When attendance changes, should the query already in flight be rerun? The tool in this experiment has no filtering parameters and returns all three venues. The assistant can reuse the result already on its way and filter it for 10 people and a budget of 1000 once it arrives. If the tool returned only venues for 20 or more people, the old result would contain only A, and B, which seats 12, would not be in it at all. Changing attendance to 10 within the old list would then still miss B. If the original query has already filtered B out, it must be run again.</p>
+</blockquote>
+<p>Asynchronous mechanisms let external changes enter the system while a task is underway. Voice, screen, and robot interaction shorten the feedback cycle further: the system must receive input continuously and adjust its output and actions at the right moments.</p>
+<h2 id="voice-the-most-natural-human-machine-interface">Voice: The Most Natural Human-Machine Interface<a class="heading-anchor" href="#voice-the-most-natural-human-machine-interface" aria-label="Link to this section">#</a></h2>
+<p>Voice lets users describe what they need, add conditions, and confirm results even while their hands or eyes are busy with other work. Voice input methods convert dictation into text, while a voice Agent goes further and manages the conversation, tool calls, and reply playback; both can support the whisper coding described in the Introduction.</p>
+<p>This section covers two uses: the user talking directly to an Agent, and an Agent communicating with outside parties on the user's behalf. The former centers on recognition, response, and barge-in; the latter must also complete identity confirmation, business inquiries, and decisions during the call.</p>
+<h3 id="interaction-timing-from-cascaded-to-full-duplex">Interaction Timing: From Cascaded to Full-Duplex<a class="heading-anchor" href="#interaction-timing-from-cascaded-to-full-duplex" aria-label="Link to this section">#</a></h3>
+<p>In its introduction to GPT-Live, OpenAI reviewed three kinds of voice interaction: cascaded, turn-based audio models, and full-duplex<sup class="footnote-ref"><a href="#fn11" id="fnref11">[11]</a></sup>. This progression gradually hands the ongoing judgment of &quot;when to speak and when to keep listening&quot; to the model. A cascaded system relies mainly on endpointing logic to arrange handoffs, while a full-duplex model can draw on continuous sound and conversational state to handle overlap, pauses, and interruptions.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Paradigm</th>
+<th>Core structure</th>
+<th>Capabilities it makes easy</th>
+<th>Main design problems</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Cascaded</td>
+<td>VAD, ASR, LLM, and TTS as separate stages</td>
+<td>Swapping modules independently; inspecting inputs and outputs stage by stage</td>
+<td>Latency between modules; acoustic information lost in transcription</td>
+</tr>
+<tr>
+<td>Turn-based end-to-end audio model</td>
+<td>The model receives and generates audio directly</td>
+<td>Using intonation, emotion, and similar cues to shape the reply</td>
+<td>Detecting the end of an utterance, switching turns, and timing the response</td>
+</tr>
+<tr>
+<td>Full-duplex</td>
+<td>Continuously receives audio while generating output</td>
+<td>Overlapping speech, backchannels, barge-in, and continuous interaction</td>
+<td>Continuous state, output control, and interaction evaluation</td>
+</tr>
+</tbody>
+</table></div>
+<p>Whether the model processes audio directly, whether input and output are streamed, and whether it can listen and speak at the same time are capabilities that can be examined separately. A cascaded system can add streaming modules and interruption control; the interaction rhythm of an end-to-end model depends on its specific design.</p>
+<h3 id="paradigm-1-cascaded-pipeline">Paradigm 1 · Cascaded Pipeline<a class="heading-anchor" href="#paradigm-1-cascaded-pipeline" aria-label="Link to this section">#</a></h3>
+<p>A cascaded system splits a voice conversation into several modules. Voice activity detection (VAD) identifies speech segments in the audio, and endpointing logic decides when to submit a segment; automatic speech recognition (ASR) converts the audio into text; the LLM understands the request and generates a reply; and text-to-speech (TTS) turns the reply into playable audio. Figure 6-7 shows the basic structure, executed in sequence.</p>
+<figure class="book-figure"><img src="images/revised/fig6-7.svg" alt="Figure 6-7: Serial Voice Agent Pipeline"  loading="lazy" /><figcaption>Figure 6-7: Serial Voice Agent Pipeline</figcaption></figure>
+<p>Acoustic VAD finds the stretches where someone is speaking, so later recognition can skip long silences. Yet the same pause means different things after &quot;I'd like to book…&quot; and after &quot;Are there any tickets Thursday morning?&quot; Semantic VAD (semantic endpoint detection) can keep listening in the first case and hand the utterance to the dialogue model only in the second. This is sparsification of voice observation over time: a continuous stream of sound triggers reasoning at only a few moments. Whether to speak is up to the model that hears the utterance; it may also keep listening, or look up flights first.</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Module</th>
+<th>Role</th>
+<th>Common sources of waiting or error</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>VAD and endpointing</td>
+<td>Detect speech; decide when to submit</td>
+<td>Silence thresholds, noise, and pauses mid-utterance</td>
+</tr>
+<tr>
+<td>ASR</td>
+<td>Convert audio to text</td>
+<td>Decoding time; recognizing names and proper nouns</td>
+</tr>
+<tr>
+<td>LLM</td>
+<td>Understand, reason, and generate the reply</td>
+<td>Request queuing; generating the first segment of the reply</td>
+</tr>
+<tr>
+<td>TTS and playback</td>
+<td>Synthesize audio and deliver it to the speaker</td>
+<td>First-packet synthesis, network transfer, and playback buffering</td>
+</tr>
+</tbody>
+</table></div>
+<p>In a fully serial implementation, after the user finishes speaking they must wait in turn for endpoint confirmation, transcription, reply generation, and the first audio segment. In the example in Figure 6-8, 1.4 seconds have passed by the time the user hears the first sound of the reply, and the longest single stretch is waiting for the system to confirm that the user has finished (500 milliseconds). Even if transcription were cut from 100 milliseconds to 50, the user would wait only 50 milliseconds less.</p>
+<figure class="book-figure"><img src="images/revised/fig6-8.svg" alt="Figure 6-8: Latency Waterfall: Serial Accumulation of Total Response Time"  loading="lazy" /><figcaption>Figure 6-8: Latency Waterfall: Serial Accumulation of Total Response Time</figcaption></figure>
+<p>Service load also adds queuing delay. Figure 6-9 uses the M/M/1 single-server model to illustrate this relationship: with Poisson arrivals, exponentially distributed service times, a mean service time of <span class="math math-inline">\(S\)</span>, and utilization <span class="math math-inline">\(\rho&lt;1\)</span>, the mean total time including service and queuing is <span class="math math-inline">\(W=S/(1-\rho)\)</span>. With <span class="math math-inline">\(S=1\)</span> second, raising utilization from 0.5 to 0.8 raises the mean total time from 2 seconds to 5. Service itself still averages 1 second; the extra 3 seconds are all spent in the queue. As requests approach capacity, short bursts of traffic build up a backlog.</p>
+<figure class="book-figure"><img src="images/revised/fig6-9.svg" alt="Figure 6-9: Single-Server Utilization and Mean Total Time (Queuing Plus Service)"  loading="lazy" /><figcaption>Figure 6-9: Single-Server Utilization and Mean Total Time (Queuing Plus Service)</figcaption></figure>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-4 ★: Build a Traditional Voice Agent</strong></p>
+<p>Suppose the assistant is reading out Thursday's flights and you cut in to correct it: &quot;Wait, I want to book Friday.&quot; The browser sends the microphone audio to the backend over WebSocket. As soon as Silero VAD detects that you have started speaking, the backend emits <code>speech_start</code>, and the browser immediately stops playback and clears the queued old audio. At this point the assistant does not yet know which day you changed to. Only after you finish and the silence exceeds the default 500 milliseconds does the backend emit <code>speech_end</code> and hand the speech to a local Whisper tiny model for transcription.</p>
+<p>Once Doubao starts returning text, how long is it before the user hears the answer? In the record of one replayed recording, transcription took 2.710 seconds. Doubao returned its first token 0.749 seconds after the request was sent, and the complete answer only at 0.792 seconds. The replay program waited until all the text had arrived before handing it to Fish S1 for synthesis; another 2.819 seconds passed before the backend received the first batch of audio. Adding up these three serial stages, counted from the endpoint decision, gives about <strong>6.321 seconds</strong>. The archived report says 6.279 seconds because it used the time to the first token in place of the time to generate the whole answer.</p>
+<p>These 6.321 seconds cover only backend processing. Before them, the user must wait for silence detection to decide the utterance is over; after them, the audio still has to reach the browser and start playing.</p>
+</blockquote>
+<h4 id="from-serial-to-streaming-perception">From Serial to Streaming Perception<a class="heading-anchor" href="#from-serial-to-streaming-perception" aria-label="Link to this section">#</a></h4>
+<p>A serial design is easy to inspect stage by stage, but it also exposes three problems. Waiting for silence adds endpointing latency; the transcript may miss tone, emotion, and ambient sound; and when audio is split at pauses, email addresses, names, or proper nouns may lose their full context. For systems already built on a cascaded architecture, I recommend a streaming retrofit first: let each stage deliver incremental results as early as possible, overlap recognition, reasoning, and playback, and keep track of which parts are confirmed and which may still change. This reuses the existing modules and makes it possible to pinpoint, step by step, where the waiting comes from.</p>
+<ul>
+<li><strong>ASR transcribes while listening.</strong> It receives audio continuously and outputs provisional transcripts; as more audio arrives it revises the unstable parts, and it delivers the final text when the endpoint is confirmed.</li>
+<li><strong>LLM speculative execution.</strong> The provisional transcript is used to prepare a reply in advance. Once the final text is confirmed, the system checks whether the input matches and whether the work already done still applies, then decides to keep, adjust, or regenerate it. Operations such as sending messages externally or writing business data wait until the required conditions are confirmed.</li>
+<li><strong>Segmented LLM output.</strong> As soon as a segment of text suitable for speaking is complete, it goes to TTS; segmentation preserves sentence meaning, punctuation, and intonation cues.</li>
+<li><strong>Incremental TTS.</strong> Audio chunks come back progressively, so later text generation, synthesis, and playback can overlap. When the user barges in, both the generation task and the unplayed content in the playback buffer must be handled.</li>
+</ul>
+<p>Whisper's standard transcription implementation encodes and decodes audio in windows<sup class="footnote-ref"><a href="#fn12" id="fnref12">[12]</a></sup>. An incremental transcription pipeline can be built by chunking externally or repeatedly submitting the accumulated prefix; reusing persistent state, the cost of repeated encoding, and revising earlier text must be managed by the specific implementation. Native streaming recognition models, by contrast, handle continuous input directly in their architecture and training.</p>
+<p>A perception system built on an audio language model can also output text and acoustic events jointly. Past audio, transcripts, and vocabulary hints help recognize names, brands, and proper nouns; how much history is kept depends on the context and cache design. To decide whether the user has finished, the model can combine semantic completeness with silence. At the pause in &quot;I'd like to book…&quot;, however, a real-time system has heard only those few words and has no way of knowing that a date will follow.</p>
+<p>Beyond transcription, the interface can also define the following events: <code>speak_start</code> and <code>speak_end</code> mark the start and end of speech, <code>interrupt</code> marks an interruption, <code>emotion</code> describes emotional state, and <code>laugh</code>, <code>sigh</code>, and <code>noise</code> record laughter, sighs, and ambient sound. These events can be sent to the Agent together with the text and timestamps.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-5 ★: Simulating Streaming Voice Perception with Qwen2-Audio</strong></p>
+<p>This experiment progressively lengthens the audio prefix, each time feeding the audio from the start up to the current moment back into Qwen2-Audio, and observes how the transcript and acoustic events change as the input grows. The baseline path uses a 600-millisecond silence endpoint with Whisper. The test material includes normal speech, a long sentence with a 900-millisecond pause inserted, and speech mixed with pink noise.</p>
+<p>This run of the locally quantized model kept 13 prefix inferences, each taking about 8 to 11 seconds. The mid-sentence pause triggered a segment split in the baseline path; the audio model detected the noise but also falsely reported coughing and laughter.</p>
+</blockquote>
+<h3 id="paradigm-2-end-to-end-omnimodal-models-omni">Paradigm 2 · End-to-End Omnimodal Models (Omni)<a class="heading-anchor" href="#paradigm-2-end-to-end-omnimodal-models-omni" aria-label="Link to this section">#</a></h3>
+<p>An end-to-end audio model receives sound directly, combines linguistic and acoustic information to generate a reply, and synthesizes speech through an audio output branch. Processing audio directly makes it possible to use speaking rate, pitch, pauses, and ambient sound; transcribing first and then answering makes it easier to inspect the intermediate text and replace modules independently.</p>
+<p>These acoustic features affect understanding. For example, the same sentence, &quot;Please send the report before lunch,&quot; leaves the listener with a different impression when said hurriedly than when said slowly. On the output side, the model can also organize meaning through pauses, stress, and intonation.</p>
+<p>A system that processes audio directly may still wait until the user finishes before answering. If a user pauses while reading out a phone number, for instance, the system still has to judge whether the string of digits is complete. Endpoint detection decides when to respond; if the other party cuts in during playback, the system must also coordinate model generation with speaker playback.<sup class="footnote-ref"><a href="#fn13" id="fnref13">[13]</a></sup></p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-6 ★★: Run MiniCPM-o 4.5 Locally—End-to-End Versus Self-Cascade</strong></p>
+<p>This experiment fixes a single MiniCPM-o 4.5 model with thinking mode disabled and compares two paths: answering questions directly from audio, and having the model first transcribe and then answer from the transcript alone. The inputs include two spoken arithmetic problems and two recordings with identical words but different speaking rates.</p>
+<p>Each path answered three items correctly, with errors in different places. The direct-audio path heard &quot;twelve boxes&quot; in one problem as 8, producing a wrong calculation; the transcription path correctly kept 12. In the speaking-rate items, both recordings say &quot;Please send the report before lunch.&quot;; after transcription the text is identical and the information about speed is lost, whereas the direct-audio path correctly distinguished the two rates.</p>
+<p>The experiment also generated a 24 kHz speech clip, connecting input understanding with audio output.</p>
+</blockquote>
+<h3 id="paradigm-3-full-duplex-interactive-models">Paradigm 3 · Full-Duplex Interactive Models<a class="heading-anchor" href="#paradigm-3-full-duplex-interactive-models" aria-label="Link to this section">#</a></h3>
+<p>A full-duplex system listens while it speaks, and the improvement people notice most readily is how alive the conversation feels. Read the sentence &quot;I'd like a ticket for Wednesday… no, Thursday&quot;: the pause in the middle leaves room for the self-correction, and if the assistant has already started reading out Wednesday's flights, it should stop when it hears &quot;no, Thursday.&quot; Another kind of timing: while the other party is still explaining their itinerary, a brief, light acknowledgment lets them know the assistant is listening. Only by receiving audio continuously does a system have the chance to make these choices among speaking, listening, pausing, and calling tools. Simultaneous interpretation likewise requires input and output to overlap.</p>
+<p><strong>Moshi</strong>, released by Kyutai in 2024, models the user's and the model's audio streams separately, using parallel streams to represent overlapping speech and interruption<sup class="footnote-ref"><a href="#fn14" id="fnref14">[14]</a></sup>. By keeping these temporal relationships in its input, the model can learn when to respond and when to keep listening.</p>
+<p>Thinking Machines Lab's interaction model slices continuous input and output into short blocks of equal length, each covering 200 milliseconds, called a micro-turn<sup class="footnote-ref"><a href="#fn15" id="fnref15">[15]</a></sup>. Look at the second cell on the timeline in Figure 6-10: the assistant is still saying &quot;Thurs-,&quot; and the user's &quot;no,&quot; correcting the date, is already coming in. By the third cell, the assistant has stopped and is still listening as the user finishes saying &quot;Friday.&quot;</p>
+<figure class="book-figure"><img src="images/revised/fig6-10.svg" alt="Figure 6-10: Full-Duplex Voice Input, Output, and 200-Millisecond Micro-Turns"  loading="lazy" /><figcaption>Figure 6-10: Full-Duplex Voice Input, Output, and 200-Millisecond Micro-Turns</figcaption></figure>
+<p>Now read the lower half of the figure. The two parties on the call hear two streams of sound that can overlap, but the model can process input blocks and generate output blocks alternately along a single sequence. Silence occupies a cell too, so the assistant can listen for a while before speaking. The 200 milliseconds in the figure is this implementation's block length; the time from the user's barge-in until the speaker actually stops also includes processing time and playback buffering.</p>
+<h3 id="cognitive-timing-real-time-interaction-and-deep-thinking">Cognitive Timing: Real-Time Interaction and Deep Thinking<a class="heading-anchor" href="#cognitive-timing-real-time-interaction-and-deep-thinking" aria-label="Link to this section">#</a></h3>
+<p>In Pine's customer-service calls, when the representative is halfway through a sentence, the assistant should sometimes wait and sometimes give a soft acknowledgment; while it is speaking itself, it must also hear corrections the other party cuts in with. This is why I am optimistic about the route Moshi represents: only when the timing is right does the other party feel that someone on this end of the line is really listening. For requests that require looking something up, there is another time budget to work out: between understanding the question and reporting the answer, how many handoffs are there?</p>
+<p>Tools the foreground voice model can call directly should be called by the foreground. Looking up flights then takes only two model calls: the foreground queries with the conditions the user gave, then reports the result. Delegation takes four: the foreground hands off the task, the background issues the query, the background organizes the result, and the foreground relays it. A competing view holds that a real-time model may fill in parameters wrongly, so the background should call the tools and leave the foreground to focus on when to listen and when to speak.</p>
+<p>GPT-Live-1's foreground has no interface for calling business functions directly and can only delegate to a background Agent. OpenAI Realtime's GPT-Realtime supports direct function calls from the foreground. Doubao Realtime Voice Model 3.0 (Seeduplex) also supports direct foreground calls in pure end-to-end mode, while in hybrid orchestration the calls are made by an external language model.<sup class="footnote-ref"><a href="#fn16" id="fnref16">[16]</a></sup></p>
+<p>Let each call to the foreground and background models take <span class="math math-inline">\(L_f\)</span> and <span class="math math-inline">\(L_b\)</span> respectively, and let the tool take <span class="math math-inline">\(T\)</span>. From the moment the user finishes speaking until they hear the result, a direct call takes about <span class="math math-inline">\(2L_f+T\)</span> and delegation about <span class="math math-inline">\(2L_f+2L_b+T\)</span>. The extra <span class="math math-inline">\(2L_b\)</span> of delegation is independent of the tool time <span class="math math-inline">\(T\)</span>. Information that may be needed in every turn, such as user memory, can be looked up by the runtime and placed in the context, so the foreground needs only one model call, taking about <span class="math math-inline">\(L_f+T\)</span>; if it has already been looked up before the user speaks, even <span class="math math-inline">\(T\)</span> is saved.</p>
+<p>Tasks that need multistep reasoning, such as comparing several rebooking options, are better handed to the background. Booking a ticket involves charging a card and issuing the ticket, so whoever calls the tool, the order must wait for the user's confirmation. Flight results can be summarized aloud while the full table is shown on screen, regardless of who calls the tool.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-7 ★★: Should a Voice Agent's Tools Be Called by the Foreground or the Background?</strong></p>
+<p>Build the foreground with Doubao Realtime Voice Model 3.0 and the background with DeepSeek V4 Pro served by Volcano Ark. Prepare five mock tools—weather lookup, user-memory lookup, web search, flight search, and booking—that return results after set delays, with flight search and booking taking two to five seconds. Pre-synthesize the user's recordings and replay the same recording for each run of a scenario.</p>
+<p>Set up four divisions of labor. In the first, the foreground calls every tool. In the second, the background calls every tool and the foreground can only delegate. In the remaining two, the foreground looks up the weather, the runtime puts the user's memory into the context at the start of the session, and the background handles web search and booking; the two differ in whether flight search is handled by the foreground or the background. The foreground hears the user's voice directly; the background cannot hear it and can only read text. After each sentence the user speaks, Doubao's interface also returns the text produced by speech recognition, called the transcript. When delegating, the transcripts and the assistant's own utterances are arranged in order into a call log, which is handed to the background together with the tool calls already executed in this call and the task description written by the foreground. Under each division of labor, repeat each of the following scenarios 10 times.</p>
+<ol>
+<li>Look up the weather and flights separately. Time from when the user finishes speaking until they hear the result; filler such as &quot;Let me check&quot; does not count as an answer. Compare the median wait for direct calls versus delegation. In my experiment, for the weather lookup these were 2.81 seconds and 6.96 seconds respectively.</li>
+<li>Look up flights first, then choose a ticket and confirm. Check each of the 13 booking fields against the previous search result, what the user just said, and the user's profile, and check that the order was placed after the user confirmed. In my experiment, all four divisions of labor filled in every field correctly and placed the order only after the user confirmed.</li>
+<li>Switch to booking for a colleague and play a recording that spells out the name: &quot;陈嘉怡, 耳东陈, 嘉奖的嘉, 怡然的怡&quot; (Chen Jiayi, with each character identified by a familiar word containing it, the usual way Chinese speakers spell a name aloud). Compare the recording, the speech transcript, and the name on the order to check whether both direct booking by the foreground and delegated booking got the name right. In my experiment, direct booking by the foreground was correct all 10 times; the transcript, however, rendered the name as &quot;陈佳宜,&quot; a homophone written with different characters, and some delegated orders got the name wrong as a result.</li>
+<li>Play a recording asking about the weather before the flight search returns, and listen for whether the foreground answers the weather question and then reports the flight results. In my experiment, the weather question was always answered, but the original flight results were almost never reported afterward.</li>
+</ol>
+</blockquote>
+<p>When delegation is needed, the foreground should write the names and numbers it is confident about, as well as any correction the user has just made, into the task description, so the background does not fill in wrong parameters because of transcription errors. The runtime should keep track of results not yet spoken, so the foreground can continue reporting them after answering an interjected question.</p>
+<p>A quick &quot;Let me check&quot; from the fast model tells the representative that the assistant has heard the request. When the fare can actually be reported, though, depends on how lookup and reasoning are coordinated with the call. Figure 6-11 shows three arrangements: respond first and answer in depth later; have the foreground keep interacting while receiving advice from the background; and advance formulation and expression in parallel, segment by segment.</p>
+<figure class="book-figure"><img src="images/revised/fig6-11.svg" alt="Figure 6-11: Fast/Slow Thinking Architectures Compared"  loading="lazy" /><figcaption>Figure 6-11: Fast/Slow Thinking Architectures Compared</figcaption></figure>
+<h4 id="approach-1-fast-thinking-responds-slow-thinking-answers">Approach 1: Fast Thinking Responds, Slow Thinking Answers<a class="heading-anchor" href="#approach-1-fast-thinking-responds-slow-thinking-answers" aria-label="Link to this section">#</a></h4>
+<p>The fast model gives a brief response first, and the slow model completes the analysis in the background and then supplies a detailed answer. This design acknowledges the request early, but the consistency of the two answers must be managed. For example, the fast model may first recommend buying a certain plan, and the slow model may then discover that the plan lacks a key feature, so the two recommendations conflict. The root of the conflict is that the two sides answer independently, with possibly different grounds for judgment and different progress in their reasoning. Advice the fast model has already spoken has entered the user's thinking, and the user may even have acted on it; when the slow model corrects it, the system must explain the change and deal with any consequences already incurred.</p>
+<p>The foreground should therefore distinguish acknowledging a task from stating a business conclusion. &quot;I'll check whether the plan includes that feature&quot; can be said immediately, whereas a purchase recommendation waits for the necessary lookup and analysis. When the background result comes back, the system compares it with what has already been said before composing the next reply. Simple questions can be handled entirely by the fast model, reducing duplicate processing.</p>
+<h4 id="approach-2-fast-thinking-interacts-slow-thinking-advises">Approach 2: Fast Thinking Interacts, Slow Thinking Advises<a class="heading-anchor" href="#approach-2-fast-thinking-interacts-slow-thinking-advises" aria-label="Link to this section">#</a></h4>
+<p>Voice and screen can also divide the work. Said aloud, &quot;This month's bill has an extra €15 roaming charge&quot; lets the user grasp the key point at once; leaving the original amount, the current price, and the disputed line items on screen lets the user check them at their own pace. Confirming a specific action can be done with a tap, while sensitive information should be entered by the user in an input interface the business recognizes. The foreground needs only to receive a status such as &quot;verification complete&quot; to pick the conversation back up naturally.</p>
+<p>Suppose a traveler asks Pine to book a flight to Shanghai on Thursday morning, with a budget of 1,200 yuan and a need to reach the venue by noon. While on the phone with the airline, Pine passes a &quot;note&quot; to the background: &quot;If we land at Hongqiao at ten, is there enough time to get from the airport to the venue?&quot; The airline agent checks availability and tells Pine: &quot;The flight landing at Hongqiao at ten is sold out. There's one landing at Pudong at ten-thirty, for 1,250 yuan.&quot; If the background can see only the notes the foreground passes it, it is still calculating the route from Hongqiao. The foreground has to add another instruction: &quot;Recalculate for Pudong, landing at ten-thirty; the venue and arrival time are unchanged.&quot;</p>
+<p>Another approach is to sync the call log to the background in order as well. Having already read the airport and landing time the agent gave in the call log, the background can take on the same task when the foreground simply says &quot;Work out whether this flight gets us there in time.&quot; When syncing the log, mark who said what; half-sentences from the foreground that were cut off before being played must also be distinguished from what has actually been said. Speech transcripts may omit or garble key information, so the foreground should write the names, numbers, and user corrections it heard accurately into the task description. When the two records disagree, the background follows the task description. Once the background finishes, it need only tell the foreground the estimated time of arrival at the venue and how tight the schedule is. Which routes it checked along the way, and which fields the map API returned, can stay in the background for reference. The foreground then takes the result and continues negotiating with the agent.</p>
+<p>The business traveler from Chapter 1 wanted the fare kept within 1,200 yuan. On past trips they were willing to pay a little more for a suitable flight, and they set no separate cap this time. Hearing that the lowest fare is 1,250 yuan, the assistant can book it for them. For a habitually frugal user traveling with family, however, those 50 yuan should be raised first. The foreground then has to look after two conversations at once:</p>
+<ul>
+<li>To the user: &quot;The lowest fare on this flight is 1,250 yuan, 50 over budget. Would you like to book it?&quot;</li>
+<li>Continuing with the agent: &quot;Can you hold this fare for a little while? Is there anything later the same day under 1,200 yuan?&quot; While the agent checks, the foreground can also ask about the baggage allowance and the change and refund terms.</li>
+</ul>
+<p>That way, when the user comes back they can see several options, and the agent knows what to look up next. If the user later explains, &quot;Last time I was rushing to a meeting; from now on, ask me first whenever a business trip goes over budget,&quot; the assistant must follow this new rule next time.</p>
+<p>Waiting for the account holder to verify their identity calls for a different conversational rhythm. When the agent says the verification code has been sent, the foreground can reply: &quot;Thank you, please hold on a moment while I ask the traveler to check their phone.&quot; If the traveler messages back that nothing has arrived yet, the foreground then asks the agent which number ending the text was sent to and how soon it can be resent. Once the traveler completes verification through the channel the business specifies, the foreground can carry on. In a call like this, waiting a little longer or issuing the ticket a little later is better than pressing the user to decide on the spot.</p>
+<p>At this point, the background sends &quot;the original quote has been updated.&quot; The foreground first confirms the new price with the agent, then tells the user. If the user happens to reply &quot;Go ahead and book&quot; at that very moment, the reply refers to the 1,250-yuan quote sent earlier. The foreground must judge from the new price and the existing authorization whether to ask for confirmation again. The background only supplies information; it is always the foreground that talks to the agent and makes commitments. Only when messages carry the flight, the conditions under which a price applies, and a timestamp can the foreground tell which quote is out of date.</p>
+<p>The moment at which the same background message, &quot;The price has changed; please verify,&quot; arrives also affects how the foreground should respond. If the agent has just said &quot;The lowest fare is…&quot;, the foreground can first hear out the amount. If the agent has finished quoting and is waiting for an answer, this is the right time to ask about the new price. If the traveler has just cut in on the call with &quot;Wait, let me change the date,&quot; the foreground should first get the new date clear, then decide whether the original flight still needs verifying. The same &quot;OK,&quot; said while the agent is explaining the terms, may only mean &quot;I'm listening&quot;; said after &quot;Shall I issue the ticket for you now?&quot;, it may be taken as agreeing to buy. Looking only at the transcript text misses distinctions like these.</p>
+<h4 id="approach-3-formulation-and-expression-advance-together">Approach 3: Formulation and Expression Advance Together<a class="heading-anchor" href="#approach-3-formulation-and-expression-advance-together" aria-label="Link to this section">#</a></h4>
+<p>The Step-Audio series provides two related examples. <strong>Modality-Grounded Reasoning Distillation (MGRD)</strong> concerns the information that reasoning relies on: it constructs and filters reasoning data around acoustic features such as pitch, rhythm, and intonation, and improves audio understanding through iterative distillation. In its reinforcement learning stage, Step-Audio R1 scores audio questions on two items: 0.8 points for a correct answer, plus 0.2 points for giving a reasoning process. The latter encourages the model to write out its grounds; whether the reasoning actually uses acoustic cues from the recording has to be checked during the earlier sample filtering.<sup class="footnote-ref"><a href="#fn17" id="fnref17">[17]</a></sup></p>
+<p><strong>Mind-Paced Speaking (MPS)</strong> concerns the timing of reasoning and expression. It uses a Formulation Brain and an Articulation Brain, letting the formulation process guide speech generation. Step-Audio R1.1's real-time solution adopts this method.<sup class="footnote-ref"><a href="#fn18" id="fnref18">[18]</a></sup></p>
+<p>The two modules exchange information as they progress: formulation keeps moving forward, while articulation composes speech from the content already available and what has been said so far. This lets part of the expression overlap with later reasoning while keeping track of what has already been said.</p>
+<h4 id="division-of-labor-and-upgrade-path">Division of Labor and Upgrade Path<a class="heading-anchor" href="#division-of-labor-and-upgrade-path" aria-label="Link to this section">#</a></h4>
+<p><strong>I value one engineering advantage of the fast/slow split: interaction capability and reasoning capability can evolve separately.</strong> When a stronger reasoning model is released, the system can swap out the background. The background thus keeps pace with progress in reasoning models, while the foreground can keep improving the experience of listening, responding, and handling barge-in. The foreground needs to understand the task and the user's additions, while the background concentrates on longer reasoning, planning, and execution.</p>
+<p><strong>When reasoning models are iterating quickly and the team needs to keep upgrading business capabilities, I prefer a replaceable fast/slow split.</strong> It spares the team from retraining the entire voice system every time the reasoning model is upgraded. A more tightly coupled design is worth adopting when intermediate reasoning needs to control expression more directly and the corresponding training resources are available.</p>
+<p>Pine AI's voice Agent uses an architecture in which fast thinking in the foreground works with slow thinking in the background. Its public article reports a first-place result on the τ²-bench voice track and describes how it combines continuous calls, business reasoning, and tool operation<sup class="footnote-ref"><a href="#fn19" id="fnref19">[19]</a></sup>.</p>
+<p>To make sense of these combinations, it helps to distinguish three design dimensions: the <strong>audio path</strong> determines whether the model processes sound directly or hands off through a transcript; <strong>listen–speak timing</strong> determines whether input and output proceed in turns or in parallel; and the <strong>cognitive division of labor</strong> determines how real-time interaction and deep reasoning share state and exchange results. A system can process audio directly and remain full-duplex while handing complex tasks to a separate background model. Thinking Machines Lab's interaction model and GPT-Live both demonstrate this kind of combination.</p>
+<h3 id="more-human-like-speech-synthesis">More Human-Like Speech Synthesis<a class="heading-anchor" href="#more-human-like-speech-synthesis" aria-label="Link to this section">#</a></h3>
+<p>Pauses, speaking rate, and stress help listeners understand sentence structure and the speaker's intent. For example, a phone number should be read out in appropriate groups, complex terms can be explained more slowly, and while waiting for a lookup the system can first say what it is working on. In my view, well-placed pauses and changes in rhythm make speech sound more natural and also let users hear how the task is progressing. Voice control can be designed around these concrete uses.</p>
+<p>The main LLM can insert control markers into its text, such as <code>[THINKING]</code>, <code>[EMO:happy]</code>, and <code>[SPEED:0.8x]</code>. The execution layer parses the markers, splits the text into speech and pause segments, and maps them to the emotions, styles, or reference clips the synthesis interface supports. The meaning of each marker is defined by the application: <code>0.8x</code> can map to a slow setting; pauses can be inserted by the player; and laughter or sighs are expressed through supported sound markers or generation capabilities.</p>
+<p>A reference-clip approach organizes the different ways a single speaker expresses themselves into a library. Each segment of text selects a matching emotion, speaking rate, and style, and the synthesized segments are then concatenated in order. Control state needs a defined scope: for example, an emotion persists until the next change, while a pause takes effect only at its position.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-8 ★★: Control-Marker-Driven TTS with Fish Audio</strong></p>
+<p>This experiment uses Fish Audio S1 to build a voice library of 24 reference clips: four emotions, three speaking rates, and two styles in combination. A parser converts a marked-up reply into speech segments and silence segments, and the execution layer selects a reference clip for each segment and performs the synthesis.</p>
+<p>Compare three configurations: no control markers, a single reference clip, and multiple reference clips. Keep the reply content identical, check whether the markers are routed to the expected configuration, and then listen for changes in pausing, emotion, and timbre.</p>
+<p>The saved listening test used an audio understanding model, presenting the three configurations in rotating order and rating naturalness, emotional fit, thinking pauses, timbre consistency, and how much it sounded like a customer-service agent. The multiple-reference group scored highest overall, and the single-reference group scored below the no-marker group.</p>
+</blockquote>
+<h2 id="computer-use-gui-automation-agents">Computer Use: GUI Automation Agents<a class="heading-anchor" href="#computer-use-gui-automation-agents" aria-label="Link to this section">#</a></h2>
+<p>Suppose you ask an Agent to change the shipping address on a web page. It must first find the address field, type the new address, and then confirm from what the page displays that the change was saved. If a login dialog pops up just before a click, then even though the button in the previous screenshot has not moved, the target of that click has changed. Computer Use operates browsers, spreadsheets, or system settings through the screen, mouse, and keyboard, and its core challenge is making every action keep up with the interface actually in front of it.</p>
+<p>Follow the <strong>Perceive-Think-Act</strong> loop in Figure 6-12 and consider what the model must confirm before typing the new address. It chooses where to click based on the screenshot and task progress; the Harness checks the arguments and permissions, then passes the action to the execution layer. A successful click only means the click was sent. Where the input focus lands in the next screenshot is what determines whether it is safe to type the address next.</p>
+<figure class="book-figure"><img src="images/revised/fig6-12.svg" alt="Figure 6-12: Computer Use Agent's Perceive-Think-Act Loop"  loading="lazy" /><figcaption>Figure 6-12: Computer Use Agent's Perceive-Think-Act Loop</figcaption></figure>
+<p>Once the address is filled in, how should the assistant tell the executor which &quot;Save&quot; button to click? Screen coordinates and element numbers can both identify the target, but they place different demands on the model and the tools.</p>
+<h3 id="action-space-design">Action Space Design<a class="heading-anchor" href="#action-space-design" aria-label="Link to this section">#</a></h3>
+<p>In Figure 6-13, Anthropic's Computer Use reference implementation provides three kinds of tools: GUI operation, command execution, and file editing. Even within the GUI category alone, data flows in two directions: the click action goes to the executor, and the screenshot taken after the click goes back to the model as the observation for the next decision. The native API defines the tool format; with a different model, an adapter layer has to convert screenshots, action requests, and execution results into messages that model's interface can accept.<sup class="footnote-ref"><a href="#fn20" id="fnref20">[20]</a></sup></p>
+<figure class="book-figure"><img src="images/revised/fig6-13.svg" alt="Figure 6-13: Computer Use Action Space"  loading="lazy" /><figcaption>Figure 6-13: Computer Use Action Space</figcaption></figure>
+<p><strong>GUI operation tool.</strong> Mouse actions include moving, left/right/middle clicks, double-clicks, triple-clicks, and dragging; finer-grained interfaces can express pressing and releasing separately. Scrolling requires a direction and an amount, and some implementations also support modifier keys. The keyboard interface provides text input, key combinations, and holding a key down. Screenshots and the cursor position are used to obtain state, and a wait action gives page loads or animations time to finish. The tool version determines the exact set of actions, and the Harness validates arguments according to the interface in use.</p>
+<p><strong>Command execution tool.</strong> A persistent terminal keeps the working directory and environment state across calls. For example, after one call changes directory, the next call continues to run in that directory. The reference implementation can use a sentinel string to detect when a command has finished and set a timeout; the state of a process after a timeout still needs to be checked by the executor.</p>
+<p><strong>File editing tool.</strong> A string-replacement interface locates the region to modify by its original text, and can also offer viewing, creation, insertion, and undo. Before executing, check the location and number of matches; afterward, check the diff; if the file changed between two calls, reread the relevant content first. The editing strategies introduced in Chapter 5 can be reused here.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-9 ★: Running the Anthropic Computer Use Reference Implementation</strong></p>
+<p>This experiment uses the Ubuntu desktop, browser, and tool execution layer provided by the official container example. After the user enters a task, the model reads the screenshot and returns an action, the execution layer operates the desktop, and the new screenshot is returned to the model.</p>
+<p>The accompanying task looks up the weather in San Francisco. The saved trajectory first visits Google, runs into a CAPTCHA, follows a recovery instruction given during the run to switch to publicly readable Open-Meteo data, and finally reports the temperature and conditions. The record contains 15 desktop actions and the corresponding screenshots, so you can check round by round how clicks, key presses, text input, and waits change the page.</p>
+<p>For the path in which an open model drives the browser, see Experiment 6-10.</p>
+</blockquote>
+<h3 id="visual-grounding">Visual Grounding<a class="heading-anchor" href="#visual-grounding" aria-label="Link to this section">#</a></h3>
+<p>To have the model click a search box, the problem can be posed in two forms. One shows it a screenshot and asks it to report click coordinates. The other numbers the candidate targets and asks it to pick the search box; the numbers can be placed on candidate regions in the screenshot, or they can come from an element list provided by the browser. The three routes are introduced below. When choosing a number, the execution layer is responsible for mapping the number back to the actual target; when reporting coordinates directly, the model must also estimate the target's position, which places higher demands on grounding training and on adapting to screen resolution.</p>
+<p><strong>Set-of-Mark: visual annotation.</strong></p>
+<p>Set-of-Mark (SoM) overlays referable numbers on an image, linking visual regions to the model's output. The original work generated candidate regions using segmentation and similar methods—for example, obtaining regions with SAM or SEEM and then placing marks on them. After the model chooses a number, the execution layer determines where to operate from the corresponding region. This method can be used for desktop software or game interfaces that lack a DOM, provided the control to be clicked falls within a numbered region and the model can see clearly which number it corresponds to.<sup class="footnote-ref"><a href="#fn21" id="fnref21">[21]</a></sup></p>
+<p><strong>Structured element indexing.</strong></p>
+<p>The browser can also provide another kind of clue. The Document Object Model (DOM) describes which elements the page contains and how they are nested, layout information gives where elements are displayed, and the accessibility tree preserves the roles and accessible names that assistive technologies need. For example, if a button showing only a magnifying-glass icon has been given the accessible name &quot;Search,&quot; the Agent has a chance to find it by role and name. In approaches such as browser-use, the system can obtain element information through browser debugging interfaces such as the Chrome DevTools Protocol (CDP), identify input fields, buttons, and links, and then number the actionable elements on the current page. In Figure 6-14, the model has selected [2] in the upper right of the page. How does this number become a click on the Submit button?</p>
+<figure class="book-figure"><img src="images/revised/fig6-14.svg" alt="Figure 6-14: Set-of-Mark vs. Structured Element Indexing (browser-use Implementation)"  loading="lazy" /><figcaption>Figure 6-14: Set-of-Mark vs. Structured Element Indexing (browser-use Implementation)</figcaption></figure>
+<p>The process can be divided into four steps: read the DOM, layout, and any available accessibility information; filter for interactive elements; build a numbering map for the current page; and give the model the element descriptions together with an annotated screenshot where needed. For example, the model might see the following four numbered elements:</p>
+<pre><code class="language-text">截图中标有 [1]、[2]、[3]、[4]
+
+[1] &lt;input type=&quot;text&quot; placeholder=&quot;Search&quot; aria-label=&quot;Search&quot; /&gt;
+[2] &lt;button id=&quot;submit-btn&quot; aria-label=&quot;Submit form&quot; /&gt;
+[3] &lt;input type=&quot;text&quot; placeholder=&quot;Enter your name&quot; value=&quot;&quot; /&gt;
+[4] &lt;a href=&quot;/docs&quot; aria-label=&quot;Documentation&quot; /&gt;
+</code></pre>
+<p>(The first line notes that the screenshot is marked with [1], [2], [3], and [4].)</p>
+<p>After the model chooses a number, the execution layer resolves it to an element reference or coordinates, checks that the target is still visible and interactive, and then performs the operation. After the page refreshes, scrolls, or dynamically inserts elements, the map must be updated to avoid using stale numbers. Structured indexing can draw on tags, roles, and text, whereas canvases, occlusion, or incomplete semantic markup require judgment from the screenshot. The more elements listed and the larger the screenshot, the more information goes into the context.</p>
+<p><strong>Direct coordinate prediction.</strong></p>
+<p>The coordinate route has the model output a position directly from the screenshot and a description of the target—for example, mapping &quot;click the submit button&quot; to a particular point. GUI grounding research such as SeeClick, as well as Claude's Computer Use, adopt coordinate output. The execution layer converts image coordinates into actual desktop coordinates.</p>
+<p>When a screenshot is scaled, both coordinate systems must use the same transformation. Take a 2560×1440 desktop: if the image sent to the model is 1366×768, the model's output (683, 384) corresponds to:</p>
+<div class="math math-display">\[
+x = 683 \times \frac{2560}{1366} = 1280,\qquad
+y = 384 \times \frac{1440}{768} = 720
+\]</div>
+<p>In Figure 6-15, the two sizes have nearly the same aspect ratio. If the screenshot was letterboxed to preserve its proportions, the model's coordinates include the padding; before converting back to the original screen coordinates, first subtract the corresponding padding offset, then apply the scaling factor. Cropping, display scaling, and the origin of multimonitor setups also change the mapping, so the tool layer should store the actual transformation parameters.</p>
+<figure class="book-figure"><img src="images/revised/fig6-15.svg" alt="Figure 6-15: Resolution Matching and Bidirectional Coordinate Scaling"  loading="lazy" /><figcaption>Figure 6-15: Resolution Matching and Bidirectional Coordinate Scaling</figcaption></figure>
+<p>The reference implementation has used target sizes such as XGA (1024×768), WXGA (1280×800), and FWXGA (1366×768). Forcing a change in aspect ratio distorts the shapes of controls, and using the wrong inverse mapping puts a correct prediction in the wrong place.<sup class="footnote-ref"><a href="#fn20" id="fnref20:1">[20:1]</a></sup></p>
+<p><strong>When structured information is complete, I prefer DOM or accessibility-tree indexing.</strong> Element names, roles, and references can take part in grounding directly, reducing the work of having the model estimate pixel positions on the fly. When structure is missing, a general-purpose vision model can first be paired with SoM so that it chooses one of the marked regions; a model already trained on GUI grounding can predict coordinates directly, skipping the separate annotation step.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-10 ★: Using browser-use to Implement Automated Browser Operations</strong></p>
+<p>This experiment uses Qwen3-VL 32B Instruct to drive browser-use, generating actions from browser state, element information, and screenshots. The task is to look up the weather in San Francisco: locate the search box, type &quot;San Francisco weather today,&quot; submit the query, and extract the temperature and conditions.</p>
+<p>The code and instructions for Experiment 6-10 provide two entry points. With an OpenRouter key, you can use a hosted vision model; if you already have a compatible service such as vLLM or SGLang, you can point <code>OPEN_MODEL_BASE_URL</code> and <code>OPEN_MODEL_MODEL</code> at your own endpoint and model and set the key as the service requires. Both routes start by running <code>python main.py --dry-run</code> in the experiment directory to review the configuration, then launch the actual query according to the instructions.</p>
+<p>The saved run completed 16 steps of interaction and kept 15 screenshots. When Google presented a CAPTCHA, the task switched to weather.com to get the result.</p>
+</blockquote>
+<h3 id="a-computer-use-agent-that-can-watch-animations-and-hear-sound">A Computer Use Agent That Can Watch Animations and Hear Sound<a class="heading-anchor" href="#a-computer-use-agent-that-can-watch-animations-and-hear-sound" aria-label="Link to this section">#</a></h3>
+<p>A page shows &quot;Sync failed&quot; only briefly after saving, yet two screenshots taken a few seconds apart both show the same form. Looking at the two images again, the model will very likely be unable to reconstruct what happened in between. Videos, animations, short-lived notifications, and meeting audio have the same problem. <strong>For interfaces that change continuously, I argue that the observation interface should be the main target for improvement.</strong> To decide the next step based on change, the events and frames that appeared between actions must also be preserved.</p>
+<p>The <strong>Agent–Computer Observation Interface (AOI)</strong>, which a collaborator and I proposed, converts the continuous screen and audio into images and text that a model can take in<sup class="footnote-ref"><a href="#fn22" id="fnref22">[22]</a></sup>. The interface has three components:</p>
+<ul>
+<li><strong>Keyframe capture between actions.</strong> While the main loop runs, monitor changes on screen, filter candidate frames by pixel difference or a lightweight vision model, and pass the useful frames to the next decision.</li>
+<li><strong>Volume-gated transcription.</strong> When sound is detected, invoke speech recognition and add the transcript with timing information to the observation record, helping the Agent use meeting content or spoken instructions.</li>
+<li><strong>Persistent screen descriptions.</strong> Summarize key frames as text; after the original image leaves the context, the text still preserves what changed, for later steps to refer to.</li>
+</ul>
+<p>For example, if a video demonstrates a menu operation, a model that receives the intermediate frames and their descriptions can keep referring to that step after playback ends. The paper's ablation results show that persistent text descriptions are especially important to the gains, while finer keyframe selection contributes less; some models actually degrade when too many images are added.</p>
+<p>Return to the earlier example of saving a form. Even if a keyframe captured &quot;Sync failed,&quot; once the original image leaves the context the model can rely only on the description left behind. &quot;A notification appeared on the page&quot; could mean the save succeeded or failed; only &quot;Sync failed; address not saved&quot; preserves the clue needed to decide the next step.</p>
+<h3 id="world-models-for-computer-use">World Models for Computer Use<a class="heading-anchor" href="#world-models-for-computer-use" aria-label="Link to this section">#</a></h3>
+<p>Once it has timely observations, the Agent still has to choose an action and wait for it to execute. The OSWorld-Human study compares Agents' operating efficiency with human trajectories and analyzes sources of time cost such as redundant steps and model calls<sup class="footnote-ref"><a href="#fn23" id="fnref23">[23]</a></sup>.</p>
+<p>A world model gives planning a prediction of an action's consequences. Desktop state can include windows, focus, scroll position, input contents, and loading progress; information such as permissions and network results has to be filled in through the corresponding interfaces. From the currently available state and a candidate action, the model predicts the next state:</p>
+<pre><code class="language-text">当前状态 + click / type / scroll / wait → 预测的下一状态
+</code></pre>
+<p>(That is: current state + click / type / scroll / wait → predicted next state.)</p>
+<p>When people use a computer, they often anticipate the next step before clicking; if the interface behaves as expected they carry on, and only when something unexpected happens do they stop to check. A world model can give an Agent a similar basis for speculative execution: the planner compares candidate actions in advance, prepares later steps while a page is loading, and continues once the real state is confirmed, reducing the wait caused by replanning from scratch after every click. For example, when creating a new Python file in VS Code and writing hello world, the expected changes include a new file appearing in the file tree, the editor containing the code, and the saved status updating. After execution, check these changes: if they match expectations, continue; if they deviate, relocate the target and replan.</p>
+<p>Operations such as deleting files also need independent execution conditions: whether the target is correct, whether deletion is allowed, whether it can be undone, and whether the user must confirm. Prediction helps in understanding the likely outcome, while actual permissions and business conditions are checked by the execution layer.</p>
+<p><strong>Latent-state prediction in Photon-1.</strong> In July 2026, Induction Labs introduced Photon-1, which encodes video frames as discrete latent tokens and learns state changes by predicting subsequent tokens. The company disclosed that its pretraining used about 30,000 H200 GPU hours. State prediction happens in the latent tokens, and an auxiliary image generator turns them back into viewable frames so people can inspect the predictions. Planning and action generation can use the internal representation directly, avoiding the cost of generating a full screenshot at every step.<sup class="footnote-ref"><a href="#fn24" id="fnref24">[24]</a></sup></p>
+<p>The approach goes on to learn instruction and action formats through fine-tuning: it first predicts the state it wants to reach, then generates the operations that lead there, and improves task performance through online training in virtual machines. Action-conditioned fine-tuning, in turn, is used to predict how the desktop changes after a given operation. These two uses connect to planning and simulation respectively, showing how state representations can take part in Computer Use.</p>
+<h3 id="mobile-technical-interfaces-and-ecosystem-cooperation">Mobile: Technical Interfaces and Ecosystem Cooperation<a class="heading-anchor" href="#mobile-technical-interfaces-and-ecosystem-cooperation" aria-label="Link to this section">#</a></h3>
+<p>Mobile devices still use the observe–decide–act loop, but actions take the form of touch gestures more often. The same coordinate can mean a tap location, a long-press location, or the starting point of a swipe, so the interface also needs a gesture type, a duration, and a path. Screen rotation, the soft keyboard appearing, and system pop-ups also change the operable area.</p>
+<p>Android's <code>AccessibilityService</code> can read interface information and perform corresponding actions within the scope it has been granted, and the gesture interface requires declaring the corresponding capability<sup class="footnote-ref"><a href="#fn25" id="fnref25">[25]</a></sup>. Screenshots, the accessibility tree, and system automation interfaces can be used together, with the exact scope available determined by the operating system, the app's implementation, and authorization. Benchmarks such as AndroidWorld, introduced in Chapter 7, check whether these actions produce the expected results in real app tasks.</p>
+<p><strong>In my view, the ecosystem barriers to deploying on mobile are often harder to deal with than the technical problems.</strong> Platforms need to decide which operations can be delegated to an agent, how accounts, payments, and data are authorized, and how responsibility is traced when something goes wrong. These arrangements directly shape the range of tasks an Agent can complete.</p>
+<p>One structural conflict of interest comes from traffic and attention. Many apps earn revenue from ad impressions, content recommendations, and transaction entry points; when users delegate an Agent to complete a query or purchase directly, browsing paths may shorten, and the attention captured by recommendations and ads changes too. For platforms that monetize these steps, agent operation touches their existing sources of revenue. Platforms therefore need to rethink interface access, revenue sharing, and the management of agent identities.</p>
+<h2 id="robot-manipulation-tidying-a-desk-with-xlerobot">Robot Manipulation: Tidying a Desk with XLeRobot<a class="heading-anchor" href="#robot-manipulation-tidying-a-desk-with-xlerobot" aria-label="Link to this section">#</a></h2>
+<p>Put the red cup in the tray, put the yellow scrap paper in the bin, and finally confirm that the desk is tidy—this task ties perception, planning, and control together. As the gripper approaches the cup, the cup's position in the camera image changes; once the cup is picked up, the arm must avoid other objects on the desk; if the paper slips out of the gripper on the first try, the system must notice the failure and try again. Every action changes the conditions for the next decision.</p>
+<p>This section organizes five experiments around this task. Experiments 6-11 and 6-13 give practical designs for teleoperation and autonomous operation on real hardware; Experiments 6-12, 6-14, and 6-15 use local simulation to study the control baseline, failure recovery, and changing visual conditions respectively.</p>
+<p>The same robot can be operated by a person who continuously watches the camera, or by a model that reads the image, chooses a skill, and hands it to the control system for execution. Keeping the task and hardware fixed, the difference between the two can be analyzed through four questions: what the person wants done, which subtask comes next, what actions the current skill outputs, and whether the environment matches the plan after the action. Long-horizon planning arranges the order in which the cup and the paper are handled; a VLA policy or predefined action primitives perform the grasping and placing; a world model helps estimate the consequences of actions; and sim-to-real transfer handles changes in imagery, contact, and actuator characteristics.</p>
+<h3 id="the-division-of-labor-between-hardware-and-algorithms">The Division of Labor Between Hardware and Algorithms<a class="heading-anchor" href="#the-division-of-labor-between-hardware-and-algorithms" aria-label="Link to this section">#</a></h3>
+<p>When autonomous desk tidying fails, teleoperation can first be used to check whether the hardware can do the task. Keep the camera, arm, gripper, desk layout, and acceptance conditions fixed, and let an operator take over the perception and control loop. If a person succeeds consistently over many rounds while the autonomous system keeps failing, this hardware can already handle the current task, and the bottleneck lies mainly in the algorithms and feedback of autonomous control. The priority then is to investigate object localization, skill selection, action timing, and failure recovery, so the autonomous system learns the corrections that work under teleoperation.</p>
+<p>XLeRobot supports teleoperation with a keyboard, an Xbox controller, and Switch Joy-Cons, and VR control can be tried out first in a simulated environment.<sup class="footnote-ref"><a href="#fn26" id="fnref26">[26]</a></sup> As the gripper nears the cup, the operator slows down; if the cup slips, the grasp point has to be corrected. If the gripper fails to pick up the paper, the operator looks again; when an object is in place, the operator takes a look to confirm. All of these observation-driven corrections are worth recording in the demonstration data. Later, when the robot operates autonomously, it must likewise be able to detect slips and missed grasps.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-11 ★: Teleoperating a Real XLeRobot to Tidy a Desk</strong></p>
+<p>In an XLeRobot workspace that has passed calibration, joint-limit, and emergency-stop checks, place a red cup, a tray, yellow scrap paper, and a bin. Using one calibrated teleoperation method, perform the fixed task: &quot;Put the red cup in the tray, put the yellow scrap paper in the bin, and finally confirm the state of the desk.&quot; Repeat for several rounds, recording the camera feed, operator input, arm state, action timing, failed grasps, and retry counts.</p>
+<p>At the end of each round, confirm that the cup is inside the tray, the paper is inside the bin, and the arm has returned to a safe pose, and review the records of collisions, out-of-bounds motion, and manual intervention throughout. Analyzing at which step failures occurred, how the operator recovered, and the final result together yields a baseline against which autonomous control can be compared.</p>
+</blockquote>
+<p>Simulation experiments, by contrast, make it easy to vary the number and initial positions of objects repeatedly and to study the control process alone under a known state. A 2D desktop model can represent approaching an object, carrying it to the target, and moving on to the next object as three phases, describing control overhead by the number of steps to completion and path length.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-12 ★: Establishing an Ideal Control Baseline for the Same Task in Simulation</strong></p>
+<p>On a 2D desktop, randomly generate object positions and target positions, and let a controller read the coordinates directly, approach each object in turn, move it to its target, and then handle the next object. Vary the initial positions and the number of objects, and compare success rate, steps to completion, and path length.</p>
+<p>First, follow the complete trajectory of a single object: the controller enters the carrying phase when it reaches the object, and the completed count increments only when it reaches the target. Then increase the number of objects and check that every object passes through both of these arrival conditions. The accompanying 2D simulation places 1, 2, 3, and 4 objects under each of five random seeds and runs 512 episodes for each combination, and all 10,240 episodes are completed. The controller can read coordinates directly, and moving objects does not depend on a real gripper.</p>
+</blockquote>
+<h3 id="the-basic-structure-of-robot-control">The Basic Structure of Robot Control<a class="heading-anchor" href="#the-basic-structure-of-robot-control" aria-label="Link to this section">#</a></h3>
+<p>Tidying a desk once may take several minutes, yet joint control must be updated continuously and promptly. The system can divide the work by timescale: high-level planning arranges the order of tasks, skill policies generate motion, and a low-level controller tracks execution:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Layer</th>
+<th>Core question</th>
+<th>Output</th>
+<th>Timescale and example configuration</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Task goal</td>
+<td>What does the person want done</td>
+<td>&quot;Put the cup and the paper away&quot;</td>
+<td>Minutes per task</td>
+</tr>
+<tr>
+<td>Long-horizon planning</td>
+<td>What comes first, what comes after</td>
+<td>Handle the cup, then the paper, then check</td>
+<td>Seconds to minutes</td>
+</tr>
+<tr>
+<td>Basic skills</td>
+<td>Which state change to achieve now</td>
+<td><code>pick(red_cup)</code>, <code>place(red_cup, tray)</code></td>
+<td>One skill may last several seconds, e.g., 1–3 s</td>
+</tr>
+<tr>
+<td>VLA / skill policy</td>
+<td>How the current skill actually moves</td>
+<td>Gripper actions, end-effector poses, or a segment of joint trajectory</td>
+<td>Inference can be configured at 1–10 Hz</td>
+</tr>
+<tr>
+<td>Low-level control and safety</td>
+<td>How to execute stably and promptly</td>
+<td>Joint or end-effector commands, speed limits, and emergency stop</td>
+<td>Controllers can be configured at tens to thousands of Hz</td>
+</tr>
+</tbody>
+</table></div>
+<p>The planner can be a rule-based program, a VLM, or an optimizer, and a VLA can also take on part of skill selection. <strong>My recommendation is to handle task order and the immediate action separately.</strong> High-level reasoning needs time to organize a plan, while low-level control needs to respond promptly to changes in position and force; only by letting each run at its own appropriate rhythm can a system do justice to both planning and control.</p>
+<p>This section gives the high-level model five kinds of tools—<code>observe_scene</code>, <code>pick</code>, <code>place</code>, <code>verify_state</code>, and <code>stop</code>—for observing, grasping, placing, checking, and stopping respectively. The Harness checks arguments, the workspace, and the current state; the executor converts skills that pass these checks into arm motion and handles speed limits and timeouts. Joint angles and continuous trajectories are generated by skill policies and controllers, giving a clean interface between the model's choice of skill and the actual motion.</p>
+<h3 id="long-horizon-planning-and-task-decomposition">Long-Horizon Planning and Task Decomposition<a class="heading-anchor" href="#long-horizon-planning-and-task-decomposition" aria-label="Link to this section">#</a></h3>
+<p>When the user says &quot;Tidy up the desk,&quot; the planner first identifies the objects and their target areas, decides the order of handling, and writes down for each step its start condition, completion condition, and action limits. For example, the order might be:</p>
+<pre><code class="language-text">处理红色杯子 → 清理黄色纸张 → 检查桌面
+</code></pre>
+<p>(That is: handle the red cup → clear the yellow paper → check the desk.)</p>
+<p>&quot;Handle the red cup&quot; breaks down further into two actions and one check:</p>
+<pre><code class="language-text">pick(red_cup) → place(red_cup, tray) → verify_state()
+</code></pre>
+<p>Take &quot;pick up the cup and put it in the tray.&quot; When the arm finishes running its grasp routine, that only means the routine has ended. Before lifting, the system must use gripper feedback or a new image to judge whether the cup is really held. If the grasp missed, it relocates the cup; if someone has moved the tray, the successful grasp still counts and only the placement needs replanning. When each skill corresponds to a checkable state change, with bounded actions and duration, and returns its execution status and a fresh observation, the planner can recover from the exact step that went wrong.</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-13 ★★: Driving XLeRobot to Tidy a Desk Autonomously with Gemini Robotics-ER 1.5</strong></p>
+<p>Keep the hardware, desk layout, task, and acceptance conditions of Experiment 6-11, and let an embodied reasoning model handle observation and planning. Following RoboCrew's orchestration approach, design five tools for this task: <code>observe_scene</code>, <code>pick</code>, <code>place</code>, <code>verify_state</code>, and <code>stop</code>.<sup class="footnote-ref"><a href="#fn27" id="fnref27">[27]</a></sup></p>
+<p>The model first reads the desk observation and decides the order of handling, then calls the calibrated grasp and place skills. After completing each skill, it obtains a new observation and checks the postconditions; after a failure, it chooses to retry or stop based on the current state. The runtime stops execution directly when it receives an emergency-stop signal, detects out-of-bounds motion, or cannot confirm a key state, and the model can also end the task itself by calling <code>stop</code>.</p>
+<p>Finally, a fresh observation of the environment confirms that the cup is inside the tray, the paper is inside the bin, and the arm has returned to a safe pose, and the collision and out-of-bounds records are reviewed. The operator is responsible for starting the run, the emergency stop, and on-site supervision, and any midway takeover is recorded separately.</p>
+</blockquote>
+<p>Experiment 6-13 shows how to connect real-hardware actions and how to accept the tidying result, but the accompanying records do not yet include real-hardware trials of this task. Below, three approaches are first compared in simulation: executing the plan open-loop, checking the result after every step, and predicting an action's consequences first. The task goal and the five kinds of tools stay the same, and faults can be triggered repeatedly, making it easy to observe how each approach handles the same mistake.</p>
+<h3 id="vla-control">VLA Control<a class="heading-anchor" href="#vla-control" aria-label="Link to this section">#</a></h3>
+<p>VLA stands for Vision-Language-Action. A VLA model generates the actions to execute next from the current image, the task instruction, and whatever robot state is available:</p>
+<pre><code class="language-text">当前观测 + 技能指令 → 动作或动作序列
+</code></pre>
+<p>(That is: current observation + skill instruction → action or action sequence.)</p>
+<p>In the desk-tidying example, the high-level planner submits <code>pick(red_cup)</code>, and the skill policy decides from the image which direction to approach the cup from, when to close the gripper, and along what trajectory to lift the arm. After executing this segment of motion, the system obtains a new observation of the desk, confirms that the cup has been grasped, and then proceeds to <code>place(red_cup, tray)</code>. The tool interface specifies the desired state change, while the VLA learns to achieve that change through continuous motion.</p>
+<p>Actions can be represented in different ways. RT-2 and the original OpenVLA quantize the value of each action dimension into discrete tokens and output them the way a language model generates text; π₀ uses flow matching to generate continuous action chunks. The former makes it easy to reuse an autoregressive generation framework, while the latter directly models the distribution of a continuous segment of actions.<sup class="footnote-ref"><a href="#fn28" id="fnref28">[28]</a></sup></p>
+<p>Model inference and actuator control usually run at different update rates. Action chunking has the model generate a short segment of future actions at once, which a control thread executes at a higher rate. By further overlapping inference with execution, the system can prepare the next chunk while executing the current one, reducing waiting. Joining chunks also requires handling trajectory continuity and observation freshness: if the cup is bumped as the arm reaches for it, the remaining actions may still point to the old position. Shortening the segment actually executed each time, updating on a rolling basis with new observations, or interrupting the action when an anomaly is detected all improve responsiveness; these choices also add inference and scheduling overhead.</p>
+<h3 id="data-and-deployment-conditions-for-vlas">Data and Deployment Conditions for VLAs<a class="heading-anchor" href="#data-and-deployment-conditions-for-vlas" aria-label="Link to this section">#</a></h3>
+<p>Turning &quot;pick up the cup&quot; into reliable action requires dealing with several kinds of differences at once:</p>
+<ul>
+<li><strong>Coverage of the training data</strong>: robot action demonstrations are far scarcer than internet text and images. Knowing what a &quot;cup&quot; is still leaves the question of how much force to apply, which takes actual grasping experience. Demonstrations need to cover the cup's material, shape, pose, and friction conditions. The same grasp direction can produce different results on a ceramic mug and on a soft paper cup.</li>
+<li><strong>Learning objectives for actions and consequences</strong>: behavior cloning mainly learns what action the demonstrator would take under the current conditions. To compare the consequences of several actions, state prediction or evaluation of action outcomes can be added.</li>
+<li><strong>Robot embodiment and interfaces</strong>: degrees of freedom, coordinate frames, gripper design, and actuator latency determine how actions land on the hardware. Transferring a policy requires matching the action representation, calibration parameters, and control cycle.</li>
+<li><strong>Freshness of observations</strong>: while an action chunk executes, objects may be moved, occluded, or knocked over. The system must specify when to obtain new observations and when to use them to update the remaining actions.</li>
+</ul>
+<p>These conditions link visual recognition, skill control, and environmental change. Liquid in the cup affects how fast it can be carried, a power cord on the edge of the desk changes the feasible paths, and the contact between paper and desk affects how it can be gripped. If the planner can compare these consequences in advance, it has more to go on when choosing a skill.</p>
+<h3 id="world-models">World Models<a class="heading-anchor" href="#world-models" aria-label="Link to this section">#</a></h3>
+<p>In robot planning, an action-conditioned world model can be understood as an &quot;action-outcome predictor&quot;: given the current state and a candidate action, it estimates what will happen next.</p>
+<pre><code class="language-text">当前状态 + 候选动作
+    → 预测下一状态或未来片段
+    → 比较候选结果
+    → 选择动作、重新规划或停止
+</code></pre>
+<p>(That is: current state + candidate action → predict the next state or a future segment → compare candidate outcomes → choose an action, replan, or stop.)</p>
+<p>This process involves three jobs: representing the current state, predicting the state change an action causes, and letting the planner or controller choose an action on that basis. The state can consist of structured variables such as object positions and whether something is grasped, or of an internal representation extracted from images. V-JEPA 2 first learns state representations and prediction from video, and the further-trained V-JEPA 2-AC adds action conditioning for robot planning. Linking actions to future observations is also one modeling approach of World-Action Models.<sup class="footnote-ref"><a href="#fn29" id="fnref29">[29]</a></sup></p>
+<p>A world model can help a robot at three stages: before acting, it predicts what grasping, pushing, or waiting would each lead to; during execution, it compares predictions with actual observations and adjusts the action or replans when it detects a deviation; during training, it learns state changes from video, simulation data, and failure trajectories, reducing trial and error on real hardware.</p>
+<p>Suppose the yellow scrap paper is partly hidden by the red cup. The planner can compare &quot;grab the paper first,&quot; &quot;move the cup first,&quot; and &quot;grasp from a different direction.&quot; I would first have the world model predict the state changes that bear directly on the task and can be checked. If it can judge whether the paper becomes easier to grip and whether the cup is likely to be knocked over, it can rank the candidate actions. The model's state representation and training objectives should be designed around these judgments. If the model generates future frames, I would first check whether those frames accurately reflect these consequences before adding visual detail; the value of photorealism must ultimately show up as better planning and control. After execution, the system checks the actual result against the camera and robot state and decides whether to continue, retry, or switch plans.</p>
+<p>The longer the prediction horizon, the more easily errors accumulate. In practice, one can predict short-term consequences first, execute a short segment, replan with new observations, and factor the uncertainty of predictions into the choice. Generative world models can also provide interactive simulation and visualized scenes; for use in control, the action conditioning, contact behavior, and prediction error must be validated further. Hardware limits, emergency stops, and real-time control remain the responsibility of the execution system.<sup class="footnote-ref"><a href="#fn30" id="fnref30">[30]</a></sup></p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-14 ★★: Comparing Three Autonomous Desk-Tidying Loops in Simulation</strong></p>
+<p>Represent the red cup and the yellow scrap paper with structured state: each object is in one of three phases—&quot;on the desk,&quot; &quot;picked up,&quot; or &quot;placed&quot;—and each target area records whether it is available. The simulator provides five kinds of tools for observing, grasping, placing, checking, and stopping, and injects at most one transient failure when grasping the paper.</p>
+<p>Compare three control approaches. <strong>Open-loop execution</strong> performs the four actions in a fixed order. <strong>Step-by-step checking</strong> reads the state after each action and, after a failure, obtains a new observation before choosing the step that can currently be executed. <strong>Predictive execution</strong> uses a small neural network to learn the mapping from &quot;state and action to next state&quot; and ranks the executable actions by predicted progress toward having everything put away.</p>
+<p>Compare task completion, the number of tool calls, and the failure-recovery process. For example, after a failed grasp the paper remains on the desk, so attempting to place it directly fails because nothing was picked up; only by reading the state and retrying the grasp can placement proceed. Both feedback strategies call <code>verify_state</code> at the end to check that everything is in place.</p>
+<p>First, look at episodes without injected faults: all three strategies complete the task. With the fault-injection probability set to 50%, each strategy runs 384 episodes across three seeds (128 episodes per seed). Open-loop execution still makes 4 tool calls per episode and completes only 205 episodes. Step-by-step checking and predictive execution both complete all 384 episodes, each averaging about 6.93 calls. The extra calls are what let the controller detect a missed grasp and recover. In this task, where only one recoverable fault is injected, predicting the next state did not save a single episode more than simply checking again.</p>
+</blockquote>
+<h3 id="from-simulation-to-a-real-robot">From Simulation to a Real Robot<a class="heading-anchor" href="#from-simulation-to-a-real-robot" aria-label="Link to this section">#</a></h3>
+<p>Moving from a simulated desk to a real robot requires dealing with environmental differences one by one. On the visual side, the same cup and tray appear against different backgrounds, lighting, camera positions, and occlusion relationships; on the motion side, friction, sensor noise, and actuator latency affect trajectories and grasps.</p>
+<p>Domain randomization varies backgrounds, object appearance, lighting, or noise during training, so the model learns to make the same judgment under many conditions. Experiment 6-15 studies just one link in this chain: having seen the object and the target area, which way should the arm move?</p>
+<blockquote class="callout callout-experiment">
+<p><strong>Experiment 6-15 ★★★: A Cross-Environment RGB Test on the Same Desk Task</strong></p>
+<p>Generate RGB desk images with a circle representing the object and a square representing the target area. From their relative positions, the model outputs one of four movement directions—left, right, up, or down; when the two positions are close enough, it outputs the experiment-defined <code>grasp</code> label. This label means the 2D positions satisfy the approach condition.</p>
+<p>Train four groups of visual policies with identical structure: fixed visual conditions, mainly varied backgrounds, mainly varied object appearance, and a combination of several kinds of variation. Apply each group's policy to the original conditions and to test images with new colors, textures, brightness, and noise; compare direction accuracy and examine the images on which judgments go wrong.</p>
+<p>Each test domain has 1,024 synthetic images per seed. First compare the average accuracy across three seeds: the policy trained under fixed visual conditions scores 93.03% in the source domain but drops to 54.82% in the target domain with new textures and noise (<code>target_realistic</code>); the policy trained with a combination of variations scores 87.50% in the source domain yet reaches 76.11% in the same target domain. Now look at the group that randomized only the background: it scores just 36.88% in this target domain.<sup class="footnote-ref"><a href="#fn31" id="fnref31">[31]</a></sup></p>
+</blockquote>
+<h2 id="chapter-summary">Chapter Summary<a class="heading-anchor" href="#chapter-summary" aria-label="Link to this section">#</a></h2>
+<p>Return to the flight-change call from the start of the chapter. While the background was searching for flights, the user added a baggage requirement. Even if the search result arrives after the user's message, it may answer the old question. The event queue must preserve each message's source, task identifier, and order, so that the foreground can pick up new requirements by priority and decide whether the original search can continue, should be cancelled, or must be rerun with new conditions. This is a problem of <strong>timing</strong>, and simply switching the request to voice does not solve it.</p>
+<p>Voice adds another layer of requirements. While reading out a fare, the assistant must still hear the user cut in, and once the date changes, it should stop the outdated announcement. Cascaded and end-to-end describe how sound passes through recognition, reasoning, and generation; full-duplex describes whether the user and the assistant can listen and speak at the same time.</p>
+<p>Move to a screen or a robotic arm and the same problem remains; only the <strong>form of observation and action</strong> changes. Button coordinates taken from the previous screenshot must be relocated after the page refreshes; a robotic arm can predict a short segment of continuous motion at a time for smoother joint movement, but the longer the segment, the harder it is to respond to changes mid-execution. High-level planning, skills, and low-level control work on different timescales, and whether the cup actually ended up in the tray still requires another look at the desk. Putting these interactions side by side reveals the sequence they share:</p>
+<pre><code class="language-text">获取观测
+  → 判断当前状态与执行时机
+  → 选择回复或动作
+  → 执行并取得环境反馈
+  → 继续、修正、重试、停止或重新规划
+</code></pre>
+<p>(That is: obtain an observation → judge the current state and the timing of execution → choose a reply or an action → execute and obtain feedback from the environment → continue, correct, retry, stop, or replan.)</p>
+<p>This sequence helps locate faults. If the old quote keeps playing after the user cuts in, check who is responsible for waking the foreground, whether playback can be preempted, and which safe point the cancellation signal reached. If playback stops promptly but the old date is still reported, trace the search result along the handoff between foreground and background. Once it is fixed, how do you show that it gets things right across many more calls? From here, the book turns to improving capabilities. Chapter 7 first explains how to design tasks, record failures, and compare changes; post-training, continual evolution, and multi-agent collaboration all rely on this evaluation methodology.</p>
+<h2 id="thought-questions">Thought Questions<a class="heading-anchor" href="#thought-questions" aria-label="Link to this section">#</a></h2>
+<ol>
+<li>★★ When an asynchronous Agent receives a new event, it must judge how the event ranks against the current task. If this judgment involves semantic understanding—for example, recognizing whether the user is adding a condition or demanding an immediate stop—how should responsibilities be divided between a rules engine and an LLM? Compare response time, cost, and the consequences of misjudgment.</li>
+<li>★★ The event queue has a backlog of 20 events: 10 tool results, 5 user messages, and 5 system reminders. How would you organize their order, format, and processing status so that the model can track task dependencies and respond to important changes?</li>
+<li>★★★ An Agent can use a dedicated email address and phone number, or it can operate the user's personal accounts after being authorized. Considering background operation, the other party's identity-verification requirements, the scope of permissions, and auditing, discuss the scenarios each identity approach suits.</li>
+<li>★★ An end-to-end voice model processes audio directly, so errors in its intermediate stages are hard to locate from the outside. How would you design observations and controlled experiments to distinguish perception errors, reasoning errors, and expression errors?</li>
+<li>★ Step-Audio R1.1's MPS lets formulation and expression advance together. How should the system use pauses, progress updates, and segmented expression? When later reasoning changes a conclusion that has already been spoken, how should it be handled?</li>
+<li>★★ Both SoM's visual region annotation and DOM element indexing let the model point to where it wants to act with a single number. When facing nonstandard controls, occlusion, or dynamic changes, how would you combine re-annotation, coordinate prediction, and post-action checks?</li>
+<li>★★ The quality of teleoperation data depends on the operator's skill. How do jitter, detours, pauses, and failed grasps affect VLA training? How can data be filtered while keeping valuable failure-recovery sequences?</li>
+<li>★★★ Voice, Computer Use, and robotics can all use unified models, modular cascades, or a division of labor between foreground interaction and background reasoning. Looking ahead five years, how would you combine these routes? Explain your judgment in terms of latency, observability, upgrade cost, and task risk.</li>
+<li>★★ Standard web pages can provide DOM or accessibility information, whereas Canvas, WebGL, and custom-drawn controls often rely on visual grounding. What costs does maintaining both structured and visual paths add, and what benefits does it bring?</li>
+<li>★★ Action chunking lets a VLA generate a segment of future actions at once. If an object is moved during execution, how would you coordinate chunk length, re-observation, background reasoning, and action interruption to balance execution efficiency with responsiveness?</li>
+<li>★★★ Fast interaction requires acting promptly. Using a voice reply, a web form submission, and a robotic grasp as examples, design action tiers, state confirmation, and stop mechanisms so that response speed matches the consequences of the task.</li>
+<li>★★★ Choose one primitive—wake-up, safe point, cancellation, preemption, or fast/slow division of labor—and compare its implementation in event-driven tasks and in robot action chunking. How do the speed of environmental change, the reversibility of actions, and the cost of observation affect the design?</li>
+<li>★★ Should a customer's chat, the approval discussion, and the payment callback for the same order be placed in the same thread? Compare merging threads with subscribing by correlated object in terms of processing order, parallelism, partition-key migration, and permission isolation.</li>
+<li>★★ A voice travel assistant needs to check the weather, read user memory, search the web, look up flights, and book tickets. How should the foreground, background, and runtime divide the work? If the user says a fellow traveler's name aloud, and then asks about the weather while waiting for flight results, how do you avoid booking the wrong ticket or failing to report the results?</li>
+</ol>
+<hr class="footnotes-sep" />
+<section class="footnotes">
+<ol class="footnotes-list">
+<li id="fn1" class="footnote-item"><p>Anthropic, <em>Get started with Claude Duet</em>, which describes pre-meeting briefings, the task page, and notifications in the main conversation. <a href="#fnref1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn2" class="footnote-item"><p>OpenClaw, Automation, which describes automation entry points such as internal Hooks, scheduled jobs, Heartbeat, and external Webhooks. <a href="#fnref2" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn3" class="footnote-item"><p>Manus, <em>Introducing Manus 2.0</em>, which describes Cue's dedicated phone number, call answering, and call summaries. <a href="#fnref3" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn4" class="footnote-item"><p>Amazon Web Services, &quot;Amazon SQS standard queues&quot;; &quot;Amazon SQS visibility timeout&quot;; &quot;Using the message deduplication ID in Amazon SQS&quot;; &quot;Using the message group ID with Amazon SQS FIFO Queues.&quot; Apache Kafka 4.4 documentation, &quot;Consumer Position&quot; and &quot;Message Delivery Semantics&quot; in &quot;Design.&quot; Checked 2026-11-24. <a href="#fnref4" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn5" class="footnote-item"><p>Feishu Open Platform, &quot;Event overview&quot;; &quot;Obtain chat history messages.&quot; WeCom Developer Center, &quot;Overview&quot; under &quot;Receiving messages and events.&quot; GitHub Docs, &quot;Best practices for using webhooks&quot;; &quot;Handling failed webhook deliveries.&quot; Checked 2026-11-24. <a href="#fnref5" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn6" class="footnote-item"><p>DeepSeek, the domain model and the authorization and subscription rules of the dsh-superagent prototype. <a href="#fnref6" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn7" class="footnote-item"><p>DeepSeek, dsh-superagent prototype, version <code>8c32a9d</code>. The responsibilities of the two kinds of sessions are described in <code>docs/004-prompts.md</code>, executor sessions and working directories in <code>docs/003-execution.md</code>, and the format of messages sent to the main session in <code>docs/007-architecture.md</code>. <a href="#fnref7" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn8" class="footnote-item"><p>In its release notes for Jev, TypeSafe describes predefined outputs, probabilities returned in parallel, and RLCD, a training method that targets decision calibration. <a href="#fnref8" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn9" class="footnote-item"><p>OpenAI, &quot;Async tool calling&quot;; &quot;Using GPT-6 Astra,&quot; checked 2026-09-05. <a href="#fnref9" class="footnote-backref">↩︎</a> <a href="#fnref9:1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn10" class="footnote-item"><p>OpenAI, &quot;Mid-turn steering,&quot; checked 2026-09-05. <a href="#fnref10" class="footnote-backref">↩︎</a> <a href="#fnref10:1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn11" class="footnote-item"><p>OpenAI, <em>Introducing GPT-Live</em>, 2026-07-08, which describes cascaded systems, turn-based audio models, and full-duplex interaction. <a href="#fnref11" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn12" class="footnote-item"><p>OpenAI, Whisper, which describes windowed audio transcription and the model implementation. <a href="#fnref12" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn13" class="footnote-item"><p>OpenAI, <em>Voice activity detection</em>, which describes two ways of determining turn boundaries: by voice activity and by semantic judgment. <a href="#fnref13" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn14" class="footnote-item"><p>Kyutai, <em>Moshi: a speech-text foundation model for real-time dialogue</em>, 2024, which describes parallel audio streams for the user and the model. <a href="#fnref14" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn15" class="footnote-item"><p>Thinking Machines Lab, <em>Interaction Models: A Scalable Approach to Human-AI Collaboration</em>, which describes micro-turns, multistream interaction, and delegation of background tasks. <a href="#fnref15" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn16" class="footnote-item"><p>OpenAI's model documentation for GPT-Live-1 and GPT-Realtime describes background delegation and function calling respectively. For how to integrate Doubao Realtime Voice Model 3.0, see Volcano Engine's &quot;Function Calling.&quot; <a href="#fnref16" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn17" class="footnote-item"><p>StepFun, <em>Step-Audio-R1 Technical Report</em>, which describes Modality-Grounded Reasoning Distillation. <a href="#fnref17" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn18" class="footnote-item"><p>StepFun, <em>Mind-Paced Speaking: A Dual-Brain Approach to Real-Time Reasoning in Spoken Language Models</em>, and the Step-Audio-R1.1 model card, which describe the formulation and articulation modules and their use in a real-time system. <a href="#fnref18" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn19" class="footnote-item"><p>Pine AI, <em>The Most Natural Human-Computer Interface Is Your Voice</em>, which describes the fast/slow thinking architecture and the voice-task evaluation results it reports. The report refers to the leaderboard as τ²-bench voice. <a href="#fnref19" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn20" class="footnote-item"><p>Anthropic, Computer Use tool documentation and reference implementation, which describe the versioned action interface, the execution layer, and screenshot handling. <a href="#fnref20" class="footnote-backref">↩︎</a> <a href="#fnref20:1" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn21" class="footnote-item"><p>Microsoft, <em>Set-of-Mark Prompting</em>, 2023; browser-use's DOM service implementation provides an example of structured element handling. <a href="#fnref21" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn22" class="footnote-item"><p>Bojie Li and Noah Shi, <em>Agent-Computer Observation Interfaces Enable Dynamic Computer Use</em>, 2026, which introduces AOI and ablates its components. <a href="#fnref22" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn23" class="footnote-item"><p>Reyna Abhyankar et al., <em>OSWorld-Human: Benchmarking the Efficiency of Computer-Use Agents</em>, which analyzes task trajectories and time costs. <a href="#fnref23" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn24" class="footnote-item"><p>David Li and Jonathan Li, <em>Scaling Video Pretraining with Imagination Models</em>, Induction Labs, 2026-07-23, which describes Photon-1's pretraining, action learning, and state simulation. <a href="#fnref24" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn25" class="footnote-item"><p>Android Developers, AccessibilityService, which describes interface access, actions, and gesture capabilities. <a href="#fnref25" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn26" class="footnote-item"><p>XLeRobot, Teleop documentation. <a href="#fnref26" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn27" class="footnote-item"><p>Google DeepMind, <em>Gemini Robotics-ER 1.5</em>. XLeRobot, LLM Agent control. The upstream XLeRobot example shows how the model and tool calls are orchestrated; this section keeps the same orchestration principle but restricts the action tools to calibrated desktop grasp, place, check, and stop primitives. <a href="#fnref27" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn28" class="footnote-item"><p>Moo Jin Kim et al., <em>OpenVLA: An Open-Source Vision-Language-Action Model</em>, arXiv:2406.09246, 2024. See also the RT-2 project page and Physical Intelligence's <em>Our First Generalist Policy</em>. <a href="#fnref28" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn29" class="footnote-item"><p>Meta AI, <em>Introducing the V-JEPA 2 world model and new benchmarks for physical reasoning</em>, June 11, 2025. Technical report: arXiv:2506.09985. <a href="#fnref29" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn30" class="footnote-item"><p>Google DeepMind, <em>Genie 3: A new frontier for world models</em>, 2025-08-05; Zachary Lin et al., <em>Cosmos World Foundation Model Platform for Physical AI</em>, 2025. <a href="#fnref30" class="footnote-backref">↩︎</a></p>
+</li>
+<li id="fn31" class="footnote-item"><p>LeRobot, Sim2Real tutorial. <a href="#fnref31" class="footnote-backref">↩︎</a></p>
+</li>
+</ol>
+</section>
+
+    </article>
+<nav class="pager"><a class="pager-link pager-prev" href="chapter5.html"><span class="pager-label">Previous</span><span class="pager-title">Chapter 5 · Coding Agents and General-Purpose Agents</span></a><a class="pager-link pager-next" href="chapter7.html"><span class="pager-label">Next</span><span class="pager-title">Chapter 7 · Evaluating Agents</span></a></nav>
+<footer class="site-footer"><p>&ldquo;AI Agents in Depth: Design Principles and Engineering Practice&rdquo; by Bojie Li. Content &amp; figures from <a href="https://github.com/bojieli/ai-agent-book">bojieli/ai-agent-book</a>, released under the Apache License 2.0.</p><p>Static site generated from the book's Markdown sources &mdash; figures render as inline SVG, math is typeset in the browser. The site code (builder, styles, scripts) is released under the MIT License.</p></footer>
+  </main>
+  <aside class="toc" aria-label="On this page">
+    <p class="toc-heading">On this page</p>
+    <nav class="toc-nav">
+<a class="toc-link" href="#expanding-modality-and-timing">Expanding Modality and Timing</a>
+<a class="toc-link" href="#async-and-event-driven-when-the-world-comes-looking-for-you">Async and Event-Driven: When the World Comes Looking for You</a>
+<a class="toc-link toc-link-sub" href="#why-asynchrony-is-needed">Why Asynchrony Is Needed</a>
+<a class="toc-link toc-link-sub" href="#implementing-event-driven-mechanisms-in-openclaw">Implementing Event-Driven Mechanisms in OpenClaw</a>
+<a class="toc-link toc-link-sub" href="#event-triggered-tools">Event-Triggered Tools</a>
+<a class="toc-link toc-link-sub" href="#user-communication-tools">User Communication Tools</a>
+<a class="toc-link toc-link-sub" href="#virtual-identity-and-isolated-execution-environment">Virtual Identity and Isolated Execution Environment</a>
+<a class="toc-link toc-link-sub" href="#the-ingress-layer-many-sources-one-event">The Ingress Layer: Many Sources, One Event</a>
+<a class="toc-link toc-link-sub" href="#event-handling-mechanism">Event Handling Mechanism</a>
+<a class="toc-link toc-link-sub" href="#building-a-basic-loop-from-email-events">Building a Basic Loop from Email Events</a>
+<a class="toc-link toc-link-sub" href="#compatibility-when-native-asynchrony-is-unavailable">Compatibility When Native Asynchrony Is Unavailable</a>
+<a class="toc-link toc-link-sub" href="#model-native-asynchrony-gpt-6-astra">Model-Native Asynchrony: GPT-6 Astra</a>
+<a class="toc-link toc-link-sub" href="#handling-asynchronous-tasks-reliably">Handling Asynchronous Tasks Reliably</a>
+<a class="toc-link" href="#voice-the-most-natural-human-machine-interface">Voice: The Most Natural Human-Machine Interface</a>
+<a class="toc-link toc-link-sub" href="#interaction-timing-from-cascaded-to-full-duplex">Interaction Timing: From Cascaded to Full-Duplex</a>
+<a class="toc-link toc-link-sub" href="#paradigm-1-cascaded-pipeline">Paradigm 1 · Cascaded Pipeline</a>
+<a class="toc-link toc-link-sub" href="#paradigm-2-end-to-end-omnimodal-models-omni">Paradigm 2 · End-to-End Omnimodal Models (Omni)</a>
+<a class="toc-link toc-link-sub" href="#paradigm-3-full-duplex-interactive-models">Paradigm 3 · Full-Duplex Interactive Models</a>
+<a class="toc-link toc-link-sub" href="#cognitive-timing-real-time-interaction-and-deep-thinking">Cognitive Timing: Real-Time Interaction and Deep Thinking</a>
+<a class="toc-link toc-link-sub" href="#more-human-like-speech-synthesis">More Human-Like Speech Synthesis</a>
+<a class="toc-link" href="#computer-use-gui-automation-agents">Computer Use: GUI Automation Agents</a>
+<a class="toc-link toc-link-sub" href="#action-space-design">Action Space Design</a>
+<a class="toc-link toc-link-sub" href="#visual-grounding">Visual Grounding</a>
+<a class="toc-link toc-link-sub" href="#a-computer-use-agent-that-can-watch-animations-and-hear-sound">A Computer Use Agent That Can Watch Animations and Hear Sound</a>
+<a class="toc-link toc-link-sub" href="#world-models-for-computer-use">World Models for Computer Use</a>
+<a class="toc-link toc-link-sub" href="#mobile-technical-interfaces-and-ecosystem-cooperation">Mobile: Technical Interfaces and Ecosystem Cooperation</a>
+<a class="toc-link" href="#robot-manipulation-tidying-a-desk-with-xlerobot">Robot Manipulation: Tidying a Desk with XLeRobot</a>
+<a class="toc-link toc-link-sub" href="#the-division-of-labor-between-hardware-and-algorithms">The Division of Labor Between Hardware and Algorithms</a>
+<a class="toc-link toc-link-sub" href="#the-basic-structure-of-robot-control">The Basic Structure of Robot Control</a>
+<a class="toc-link toc-link-sub" href="#long-horizon-planning-and-task-decomposition">Long-Horizon Planning and Task Decomposition</a>
+<a class="toc-link toc-link-sub" href="#vla-control">VLA Control</a>
+<a class="toc-link toc-link-sub" href="#data-and-deployment-conditions-for-vlas">Data and Deployment Conditions for VLAs</a>
+<a class="toc-link toc-link-sub" href="#world-models">World Models</a>
+<a class="toc-link toc-link-sub" href="#from-simulation-to-a-real-robot">From Simulation to a Real Robot</a>
+<a class="toc-link" href="#chapter-summary">Chapter Summary</a>
+<a class="toc-link" href="#thought-questions">Thought Questions</a>
+    </nav>
+  </aside>
+</div>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
+<script defer src="assets/book.js"></script>
+</body>
+</html>
