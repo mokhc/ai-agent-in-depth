@@ -1,0 +1,10 @@
+{
+  "name": "ai-agent-book-build-tools",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Build-time TeX-to-MathML compiler used by build_site.py",
+  "dependencies": {
+    "@webc.site/math": "^0.1.41"
+  }
+}

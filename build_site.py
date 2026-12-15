@@ -1,19 +1,20 @@
 #!/usr/bin/env python3
-"""Build a dependency-free static HTML site from the book's Markdown sources.
+"""Build a static HTML site from the book's Markdown sources.
 
 The output is a set of plain ``.html`` files plus ``assets/`` and ``images/``
 that can be opened directly from disk or served by any static host (for example
-GitHub Pages). There is no client build step and no server: the only
-third-party runtime is KaTeX, loaded from a CDN, used to typeset the book's
-LaTeX math.
+GitHub Pages). There is no client build step, no server, and no client-side
+math library: ``$...$`` / ``$$...$$`` formulas are compiled to native MathML
+Core at build time by ``tools/mathml.mjs`` (``@webc.site/math``), so the pages
+need only the browser's own MathML engine to render.
 
 Sources live in ``content/`` (the book's English Markdown chapters) and figures
 in ``images/revised/``. The Markdown is authored for Pandoc/LaTeX, so the
 builder normalises a few constructs:
 
 * Pandoc attribute blocks (``{.unnumbered}``, ``{height=55%}``) are stripped.
-* ``$...$`` / ``$$...$$`` math is protected from the Markdown parser and turned
-  into KaTeX ``\\(...\\)`` / ``\\[...\\]`` spans.
+* ``$...$`` / ``$$...$$`` math is protected from the Markdown parser and
+  compiled to MathML (see ``tools/mathml.mjs``; requires Node.js).
 * A standalone figure (an image whose alt text carries its label) becomes a
   ``<figure>`` with a visible ``<figcaption>``.
 * ``> **Experiment ...`` blockquotes become highlighted callout boxes.
@@ -25,7 +26,10 @@ Usage:
 from __future__ import annotations
 
 import html
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
 
 from markdown_it import MarkdownIt
@@ -33,6 +37,7 @@ from mdit_py_plugins.footnote import footnote_plugin
 
 ROOT = Path(__file__).resolve().parent
 CONTENT = ROOT / "content"
+TOOLS = ROOT / "tools"
 
 SITE_TITLE = "AI Agents in Depth"
 SITE_SUBTITLE = "Design Principles and Engineering Practice"
@@ -153,16 +158,56 @@ def _preprocess(text: str) -> str:
     return text
 
 
-def _restore_math(html_text: str) -> str:
-    math = getattr(_preprocess, "math", [])
+# Compiling TeX to MathML is done once per distinct formula and memoised.
+_MATH_CACHE: dict[tuple[bool, str], str] = {}
+# Formulas the compiler rejected (they fall back to their TeX source).
+_MATH_FAILURES: list[str] = []
 
+
+def _node() -> str:
+    exe = shutil.which("node")
+    if not exe:
+        raise SystemExit(
+            "Node.js is required to compile math. Install it and run "
+            "`npm install` inside tools/ first."
+        )
+    return exe
+
+
+def _compile_math(entries: list[tuple[str, str]]) -> list[str]:
+    """Compile ``(kind, tex)`` entries to native MathML via the Node compiler."""
+    pending = [
+        (kind, tex)
+        for kind, tex in entries
+        if (kind == "display", tex) not in _MATH_CACHE
+    ]
+    if pending:
+        payload = json.dumps(
+            {"items": [{"tex": tex, "block": kind == "display"} for kind, tex in pending]}
+        )
+        proc = subprocess.run(
+            [_node(), str(TOOLS / "mathml.mjs")],
+            input=payload,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            cwd=str(TOOLS),
+        )
+        if proc.returncode != 0:
+            raise SystemExit(f"math compiler failed:\n{proc.stderr.strip()}")
+        data = json.loads(proc.stdout)
+        for (kind, tex), out in zip(pending, data["html"]):
+            _MATH_CACHE[(kind == "display", tex)] = out
+        _MATH_FAILURES.extend(data.get("failed", []))
+    return [_MATH_CACHE[(kind == "display", tex)] for kind, tex in entries]
+
+
+def _restore_math(html_text: str, compiled: list[str]) -> str:
     def display(match: re.Match) -> str:
-        body = html.escape(math[int(match.group(1))][1], quote=False)
-        return f'<div class="math math-display">\\[{body}\\]</div>'
+        return f'<div class="math math-display">{compiled[int(match.group(1))]}</div>'
 
     def inline(match: re.Match) -> str:
-        body = html.escape(math[int(match.group(1))][1], quote=False)
-        return f'<span class="math math-inline">\\({body}\\)</span>'
+        return f'<span class="math math-inline">{compiled[int(match.group(1))]}</span>'
 
     html_text = re.sub(
         rf"<p>\s*{_SENTINEL_L}D(\d+){_SENTINEL_R}\s*</p>", display, html_text
@@ -225,7 +270,8 @@ def _annotate_headings(html_text: str) -> tuple[str, list[dict]]:
     def repl(match: re.Match) -> str:
         level = int(match.group(1))
         inner = match.group(2)
-        plain = re.sub(r'<span class="math math-inline">.*?</span>', " ", inner)
+        plain = re.sub(r'<span class="math math-inline">.*?</span>', " ", inner, flags=re.S)
+        plain = re.sub(r"<math\b.*?</math>", " ", plain, flags=re.S)
         plain = html.unescape(re.sub(r"<[^>]+>", "", plain)).strip()
         slug = _slugify(plain)
         if slug in used:
@@ -244,15 +290,16 @@ def _annotate_headings(html_text: str) -> tuple[str, list[dict]]:
     return _HEADING_RE.sub(repl, html_text), outline
 
 
-def render_document(source: str) -> tuple[str, list[dict]]:
+def render_document(source: str) -> tuple[str, list[dict], int]:
     """Render one Markdown file to an HTML body fragment plus its outline."""
     body = MARKDOWN.render(_preprocess(source))
-    body = _restore_math(body)
+    math = getattr(_preprocess, "math", [])
+    body = _restore_math(body, _compile_math(math))
     body = _wrap_figures(body)
     body = _wrap_tables(body)
     body = _style_blockquotes(body)
     body, outline = _annotate_headings(body)
-    return body, outline
+    return body, outline, len(math)
 
 
 def first_heading(source: str, level: int = 1) -> str:
@@ -265,9 +312,6 @@ def first_heading(source: str, level: int = 1) -> str:
 # --------------------------------------------------------------------------
 # Page shell
 # --------------------------------------------------------------------------
-
-KATEX_VERSION = "0.16.11"
-
 
 def _nav_items(pages: list[dict]) -> list[dict]:
     """Build the sidebar entries in reading order."""
@@ -320,7 +364,7 @@ def _footer() -> str:
         f'Content &amp; figures from <a href="{REPO_URL}">{REPO_LABEL}</a>, '
         f"released under the {LICENSE_NAME}.</p>"
         "<p>Static site generated from the book's Markdown sources &mdash; "
-        "figures render as inline SVG, math is typeset in the browser. "
+        "figures render as inline SVG, math is compiled to native MathML. "
         f"The site code (builder, styles, scripts) is released under the {CODE_LICENSE_NAME}.</p>"
         "</footer>"
     )
@@ -355,7 +399,6 @@ def page_html(*, current: str, title: str, body: str, outline: list[dict],
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
 <script>try{{var t=localStorage.getItem('aiad-theme');if(t==='dark'||t==='light'){{document.documentElement.setAttribute('data-theme',t);}}}}catch(e){{}}</script>
 <link rel="stylesheet" href="assets/book.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@{KATEX_VERSION}/dist/katex.min.css" />
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -395,8 +438,6 @@ def page_html(*, current: str, title: str, body: str, outline: list[dict],
     </nav>
   </aside>
 </div>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@{KATEX_VERSION}/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@{KATEX_VERSION}/dist/contrib/auto-render.min.js"></script>
 <script defer src="assets/book.js"></script>
 </body>
 </html>
@@ -492,12 +533,15 @@ def main() -> int:
             print(f"  ! missing source: {path}")
             continue
         source = path.read_text(encoding="utf-8")
-        body, outline = render_document(source)
+        body, outline, formulas = render_document(source)
         title = first_heading(source) or SPECIAL_LABELS.get(slug, slug)
         pages.append(
             {"slug": slug, "title": title, "body": body, "outline": outline}
         )
-        print(f"  · {slug:20s} {len(body):>7,d} bytes  {len(outline):>3d} sections")
+        print(
+            f"  · {slug:20s} {len(body):>8,d} bytes  "
+            f"{len(outline):>3d} sections  {formulas:>4d} formulas"
+        )
 
     nav = _nav_items(pages)
 
@@ -527,6 +571,11 @@ def main() -> int:
 
     (ROOT / "index.html").write_text(index_html(pages, nav), encoding="utf-8")
     print(f"  · index.html  ({len(pages)} pages, {sum(len(p['outline']) for p in pages)} sections)")
+    if _MATH_FAILURES:
+        unique = sorted(set(_MATH_FAILURES))
+        print(f"  ! {len(unique)} formula(s) kept their TeX source (compiler unsupported):")
+        for tex in unique:
+            print(f"      {tex[:110]}")
     return 0
 
 

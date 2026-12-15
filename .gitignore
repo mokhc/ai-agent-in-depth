@@ -1,0 +1,6 @@
+# Build-time tooling dependencies (installed via `npm install` in tools/)
+tools/node_modules/
+tools/package-lock.json
+
+# Editor-generated HTML share bundles
+.trae-html-share-packages/

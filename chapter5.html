@@ -10,7 +10,6 @@
 <link rel="icon" href="assets/logo.svg" type="image/svg+xml" />
 <script>try{var t=localStorage.getItem('aiad-theme');if(t==='dark'||t==='light'){document.documentElement.setAttribute('data-theme',t);}}catch(e){}</script>
 <link rel="stylesheet" href="assets/book.css" />
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css" />
 </head>
 <body>
 <a class="skip-link" href="#main">Skip to content</a>
@@ -344,7 +343,7 @@ phys = 40 * 45 // 100       # 18 take physics
 both = 40 * 25 // 100       # 10 take both
 only_phys = phys - both     # 8 take only physics
 </code></pre>
-<p>Symbolic computation extends this division of labor further. It can keep exact forms such as <span class="math math-inline">\(\sqrt{2}\)</span> and transform expressions according to algebraic rules. Squaring it directly gives the integer 2. Rounding to 1.414 first and then squaring gives 1.999396. When a problem calls for exact simplification, keep the symbols; when it calls for reporting a measured value, evaluate to the specified precision at the end. In discussing the combination of LLMs with Wolfram|Alpha, Wolfram emphasized how language understanding and computational capability complement each other<sup class="footnote-ref"><a href="#fn14" id="fnref14">[14]</a></sup>. An Agent can first turn a natural-language question into a Wolfram Language or Python expression, then call the computation system and continue reasoning with the result.</p>
+<p>Symbolic computation extends this division of labor further. It can keep exact forms such as <span class="math math-inline"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><msqrt><mn>2</mn></msqrt></mrow><annotation encoding="application/x-tex">\sqrt{2}</annotation></semantics></math></span> and transform expressions according to algebraic rules. Squaring it directly gives the integer 2. Rounding to 1.414 first and then squaring gives 1.999396. When a problem calls for exact simplification, keep the symbols; when it calls for reporting a measured value, evaluate to the specified precision at the end. In discussing the combination of LLMs with Wolfram|Alpha, Wolfram emphasized how language understanding and computational capability complement each other<sup class="footnote-ref"><a href="#fn14" id="fnref14">[14]</a></sup>. An Agent can first turn a natural-language question into a Wolfram Language or Python expression, then call the computation system and continue reasoning with the result.</p>
 <p>Different tasks call for different tools. SymPy suits symbolic expressions, equations, and calculus; NumPy provides array and matrix operations; SciPy provides numerical optimization and other algorithms.</p>
 <blockquote class="callout callout-experiment">
 <p><strong>Experiment 5-3 ★★: Using Code to Assist Mathematical Problem Solving</strong></p>
@@ -688,7 +687,7 @@ only_phys = phys - both     # 8 take only physics
 
     </article>
 <nav class="pager"><a class="pager-link pager-prev" href="chapter4.html"><span class="pager-label">Previous</span><span class="pager-title">Chapter 4 · Tools</span></a><a class="pager-link pager-next" href="chapter6.html"><span class="pager-label">Next</span><span class="pager-title">Chapter 6 · Interaction: Expanding the Observation and Action Spaces</span></a></nav>
-<footer class="site-footer"><p>&ldquo;AI Agents in Depth: Design Principles and Engineering Practice&rdquo; by Bojie Li. Content &amp; figures from <a href="https://github.com/bojieli/ai-agent-book">bojieli/ai-agent-book</a>, released under the Apache License 2.0.</p><p>Static site generated from the book's Markdown sources &mdash; figures render as inline SVG, math is typeset in the browser. The site code (builder, styles, scripts) is released under the MIT License.</p></footer>
+<footer class="site-footer"><p>&ldquo;AI Agents in Depth: Design Principles and Engineering Practice&rdquo; by Bojie Li. Content &amp; figures from <a href="https://github.com/bojieli/ai-agent-book">bojieli/ai-agent-book</a>, released under the Apache License 2.0.</p><p>Static site generated from the book's Markdown sources &mdash; figures render as inline SVG, math is compiled to native MathML. The site code (builder, styles, scripts) is released under the MIT License.</p></footer>
   </main>
   <aside class="toc" aria-label="On this page">
     <p class="toc-heading">On this page</p>
@@ -715,8 +714,6 @@ only_phys = phys - both     # 8 take only physics
     </nav>
   </aside>
 </div>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
-<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/contrib/auto-render.min.js"></script>
 <script defer src="assets/book.js"></script>
 </body>
 </html>

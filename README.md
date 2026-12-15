@@ -1,14 +1,14 @@
 # AI Agents in Depth — Reading Site
 
-A static, zero-build HTML website rendering the book **_AI Agents in Depth: Design Principles and Engineering Practice_** by **Bojie Li** (Agent = LLM + Context + Tools).
+A static HTML website rendering the book **_AI Agents in Depth: Design Principles and Engineering Practice_** by **Bojie Li** (Agent = LLM + Context + Tools).
 
 **Read online:** https://mokhc.github.io/ai-agent-in-depth/
 
-![Static site](https://img.shields.io/badge/site-static-informational) ![No build step](https://img.shields.io/badge/build-none-success)
+![Static site](https://img.shields.io/badge/site-static-informational) ![Math](https://img.shields.io/badge/math-native%20MathML-success)
 
 ## Overview
 
-The book's official Markdown sources and vector figures are converted into a set of plain `.html` files with a three-column reading layout (spine navigation, content, on-page table of contents), light/dark themes, footnotes, styled code blocks and callouts, and browser-typeset math. There is no client framework and no build toolchain — the output is plain HTML, CSS, JavaScript, and SVG that any static host can serve.
+The book's official Markdown sources and vector figures are converted into a set of plain `.html` files with a three-column reading layout (spine navigation, content, on-page table of contents), light/dark themes, footnotes, styled code blocks and callouts, and math compiled to native MathML. There is no client framework and no client-side math library — the output is plain HTML, CSS, JavaScript, and SVG that any static host can serve, and formulas render even offline using the browser's own MathML engine.
 
 ## Contents
 
@@ -18,6 +18,7 @@ The book's official Markdown sources and vector figures are converted into a set
 - `content/` — the Markdown sources (13 files)
 - `images/revised/` — 115 figures (114 SVG + 1 PNG)
 - `build_site.py` — the site generator
+- `tools/` — the build-time TeX → MathML compiler (`mathml.mjs` + `package.json`)
 
 ## Local preview
 
@@ -29,18 +30,19 @@ py -3.11 -m http.server
 
 Then visit http://localhost:8000/.
 
-Math is typeset in the browser with [KaTeX](https://katex.org/) loaded from a CDN, so an internet connection is needed for formulas to render.
+Math is compiled to native MathML at build time, so the pages ship no client-side math library and formulas render offline.
 
 ## Rebuilding
 
-The generator reads `content/*.md` and writes the HTML pages.
+The generator reads `content/*.md` and writes the HTML pages. Formulas are compiled to MathML by `tools/mathml.mjs`, so Node.js is required for a rebuild.
 
 ```
 py -3.11 -m pip install markdown-it-py mdit-py-plugins
+cd tools ; npm install ; cd ..
 py -3.11 build_site.py
 ```
 
-This regenerates `index.html` and all chapter pages in place.
+This regenerates `index.html` and all chapter pages in place. Any TeX the compiler cannot handle is kept as a visible fallback and reported at the end of the build.
 
 ## Deploying
 
@@ -49,6 +51,7 @@ The site is published with GitHub Pages from the `main` branch (repository root)
 ## Credits
 
 - **Book text & figures** — Bojie Li, from [bojieli/ai-agent-book](https://github.com/bojieli/ai-agent-book) (`book-en` Markdown sources).
+- **Math rendering** — [@webc.site/math](https://github.com/webc-site/math) (`webc-site/math`), a zero-dependency TeX → MathML Core compiler, [MulanPSL-2.0](https://license.coscl.org.cn/MulanPSL2) licensed.
 - **Site design & generator** — this repository.
 
 ## License

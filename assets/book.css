@@ -405,15 +405,33 @@ html:not([data-theme="light"]) .book-figure img { background: #ffffff; }
 }
 .callout-experiment > p:first-child { font-weight: 650; }
 
-/* math */
-.math-display {
-  margin: 1.2rem 0;
-  overflow-x: auto;
-  overflow-y: hidden;
-  text-align: center;
+/* math — pre-compiled to native MathML core at build time */
+math {
+  font-family: "Latin Modern Math", "Cambria Math", "STIX Two Math", math, serif;
+  color: inherit;
 }
 .math-inline { white-space: nowrap; }
-.katex { font-size: 1.04em; }
+.math-inline > math { font-size: 1.06em; }
+.tex-fallback {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0.05em 0.35em;
+}
+.math-display {
+  margin: 1.2rem 0;
+  text-align: center;
+}
+math[display="block"] {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0 auto;
+  padding: 0.15em 0;
+}
 
 /* footnotes */
 .footnotes {
