@@ -18,7 +18,7 @@ The book's official Markdown sources and vector figures are converted into a set
 - `content/` — the Markdown sources (13 files)
 - `images/revised/` — 115 figures (114 SVG + 1 PNG)
 - `build_site.py` — the site generator
-- `tools/` — the build-time TeX → MathML compiler (`mathml.mjs` + `package.json`)
+- `tools/` — the build-time TeX → MathML toolchain: `mathml.mjs` (wrapper) + `webc-math.mjs` (the vendored `@webc.site/math` compiler)
 
 ## Local preview
 
@@ -34,11 +34,10 @@ Math is compiled to native MathML at build time, so the pages ship no client-sid
 
 ## Rebuilding
 
-The generator reads `content/*.md` and writes the HTML pages. Formulas are compiled to MathML by `tools/mathml.mjs`, so Node.js is required for a rebuild.
+The generator reads `content/*.md` and writes the HTML pages. Formulas are compiled to MathML by `tools/mathml.mjs`, backed by the compiler vendored in `tools/webc-math.mjs`, so a rebuild needs only **Python** and **Node.js on `PATH`** — no `npm install` and no network access.
 
 ```
 py -3.11 -m pip install markdown-it-py mdit-py-plugins
-cd tools ; npm install ; cd ..
 py -3.11 build_site.py
 ```
 
@@ -56,9 +55,10 @@ The site is published with GitHub Pages from the `main` branch (repository root)
 
 ## License
 
-This project is licensed in two parts:
+This project is licensed in three parts:
 
 - **Book content** (`content/`, `images/`) — [Apache License 2.0](LICENSE), © Bojie Li.
-- **Site code** (`build_site.py`, `assets/`, generated HTML) — [MIT License](LICENSE-MIT).
+- **Site code** (`build_site.py`, `assets/`, `tools/mathml.mjs`, generated HTML) — [MIT License](LICENSE-MIT).
+- **Vendored math compiler** (`tools/webc-math.mjs`) — [MulanPSL-2.0](https://license.coscl.org.cn/MulanPSL2), © the `@webc.site/math` authors.
 
 See [LICENSE](LICENSE) and [LICENSE-MIT](LICENSE-MIT) for the full texts.

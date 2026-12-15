@@ -5,8 +5,9 @@ The output is a set of plain ``.html`` files plus ``assets/`` and ``images/``
 that can be opened directly from disk or served by any static host (for example
 GitHub Pages). There is no client build step, no server, and no client-side
 math library: ``$...$`` / ``$$...$$`` formulas are compiled to native MathML
-Core at build time by ``tools/mathml.mjs`` (``@webc.site/math``), so the pages
-need only the browser's own MathML engine to render.
+Core at build time by ``tools/mathml.mjs``, backed by the ``@webc.site/math``
+compiler vendored in ``tools/webc-math.mjs``, so the pages need only the
+browser's own MathML engine to render.
 
 Sources live in ``content/`` (the book's English Markdown chapters) and figures
 in ``images/revised/``. The Markdown is authored for Pandoc/LaTeX, so the
@@ -15,9 +16,10 @@ builder normalises a few constructs:
 * Pandoc attribute blocks (``{.unnumbered}``, ``{height=55%}``) are stripped.
 * ``$...$`` / ``$$...$$`` math is protected from the Markdown parser and
   compiled to MathML (see ``tools/mathml.mjs``; requires Node.js).
-* A standalone figure (an image whose alt text carries its label) becomes a
-  ``<figure>`` with a visible ``<figcaption>``.
-* ``> **Experiment ...`` blockquotes become highlighted callout boxes.
+
+A rebuild therefore needs only Python and Node.js on ``PATH`` — the math
+compiler is vendored in ``tools/``, so there is no ``npm install`` step and no
+network access required.
 
 Usage:
     py -3.11 build_site.py
@@ -168,8 +170,8 @@ def _node() -> str:
     exe = shutil.which("node")
     if not exe:
         raise SystemExit(
-            "Node.js is required to compile math. Install it and run "
-            "`npm install` inside tools/ first."
+            "Node.js is required to compile math. Install it and put `node` "
+            "on your PATH."
         )
     return exe
 

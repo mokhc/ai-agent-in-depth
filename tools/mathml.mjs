@@ -1,4 +1,4 @@
-// Compile TeX snippets to native MathML Core using @webc.site/math.
+// Compile TeX snippets to native MathML Core using the vendored @webc.site/math.
 //
 // Reads  { "items": [ { "tex": "...", "block": true|false }, ... ] }  on stdin
 // Writes { "html":  [ "…" ], "failed": [ "…unsupported TeX…" ] }      to stdout
@@ -7,7 +7,10 @@
 // needs no client-side math library at runtime. Formulas the compiler cannot
 // handle are reported in "failed" and fall back to their TeX source, so a
 // single stubborn formula never breaks the build.
-import mathml from "@webc.site/math";
+//
+// The compiler is vendored as ./webc-math.mjs, so a rebuild needs only Node.js
+// on PATH — no `npm install` and no network access.
+import mathml from "./webc-math.mjs";
 
 function fallback(tex) {
   const escaped = tex.replace(/[&<>"]/g, (c) => "&#" + c.charCodeAt(0) + ";");
